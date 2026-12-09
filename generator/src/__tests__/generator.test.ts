@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import {
   buildThesisProject,
+  countChapterWords,
   createDefaultFormInput,
   createProjectZipBytes,
   createThesisDocxBytes,
@@ -13,6 +14,7 @@ import {
   getDefaultLatinDegreeText,
   getDegreeProfile,
   parseChapterBody,
+  parseInlineTokens,
   renderChapterDraftToLatex,
   validateThesisInput,
   type AssetBundle,
@@ -327,7 +329,13 @@ describe('Online Studio chapter parser & Word (.docx) builder', () => {
           id: 'ch1',
           titleFa: 'مقدمه سامانه',
           titleEn: 'Introduction',
-          body: '## بیان مسئله\nمحتوای آزمایشی برای خروجی ورد.\n![شکل تست](media:m1)',
+          body: [
+            '## بیان مسئله',
+            'محتوای **پررنگ** و *مورب* همراه با پانویس@fn[یادداشت آزمایشی ورد] و معادل@fn[Machine Learning].',
+            '1. گام اول آزمایش',
+            '2. گام دوم آزمایش',
+            '![شکل تست](media:m1)',
+          ].join('\n'),
         },
       ],
       mediaAssets: [
@@ -340,6 +348,19 @@ describe('Online Studio chapter parser & Word (.docx) builder', () => {
       ],
     };
 
+    const latexOut = renderChapterDraftToLatex(input.chapterDrafts[0], input, input.mediaAssets);
+    expect(latexOut).toContain('\\textbf{پررنگ}');
+    expect(latexOut).toContain('\\textit{مورب}');
+    expect(latexOut).toContain('\\footnote{یادداشت آزمایشی ورد}');
+    expect(latexOut).toContain('\\LTRfootnote{Machine Learning}');
+    expect(latexOut).toContain('\\begin{enumerate}');
+
+    const toks = parseInlineTokens('سلام **دنیا** با @fn[پانویس] و $x^2$');
+    expect(toks.some((t) => t.type === 'bold' && t.value === 'دنیا')).toBe(true);
+    expect(toks.some((t) => t.type === 'fn' && t.text === 'پانویس')).toBe(true);
+    expect(toks.some((t) => t.type === 'math' && t.tex === 'x^2')).toBe(true);
+    expect(countChapterWords('سلام دنیا **تست** @fn[پانویس واحد]')).toBe(5);
+
     const docxBytes = await createThesisDocxBytes(input, assets);
     expect(docxBytes.byteLength).toBeGreaterThan(5000);
 
@@ -350,6 +371,11 @@ describe('Online Studio chapter parser & Word (.docx) builder', () => {
     expect(docXml).toContain('امیرحسین میرزانژاد');
     expect(docXml).toContain('مقدمه سامانه');
     expect(docXml).toContain('IR.UT.ECE.REC.1404.099');
+
+    const footnotesXml = await docxZip.file('word/footnotes.xml')?.async('string');
+    expect(footnotesXml).toBeDefined();
+    expect(footnotesXml).toContain('یادداشت آزمایشی ورد');
+    expect(footnotesXml).toContain('Machine Learning');
 
     const mediaFiles = Object.keys(docxZip.files).filter((f) => f.startsWith('word/media/'));
     expect(mediaFiles.length).toBeGreaterThanOrEqual(2);

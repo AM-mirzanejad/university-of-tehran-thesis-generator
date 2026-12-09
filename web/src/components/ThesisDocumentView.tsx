@@ -5,6 +5,7 @@ import {
   getDegreeProfile,
   getFacultyProfile,
   parseChapterBody,
+  parseInlineTokens,
   resolveChapterDrafts,
   type ThesisFormInput,
 } from '@generator/index';
@@ -14,24 +15,36 @@ interface ThesisDocumentViewProps {
   fontLoaded?: boolean;
 }
 
-function renderInlineText(text: string): string {
-  const escaped = text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-  return escaped
-    .replace(/@cite\[([a-zA-Z0-9_:.-]+)\]/g, '<span class="text-sky-700 font-semibold">[$1]</span>')
-    .replace(/@gls\[([a-zA-Z0-9_:.-]+)\]/g, '<span class="underline decoration-dotted">$1</span>')
-    .replace(/\$([^$\n]+)\$/g, (_m, tex) => {
-      try {
-        return `<span dir="ltr" class="inline-block px-0.5">${katex.renderToString(tex, {
-          displayMode: false,
-          throwOnError: false,
-        })}</span>`;
-      } catch {
-        return tex;
+function escapeHtml(str: string): string {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function renderInlineText(text: string, footnotesBucket: string[]): string {
+  return parseInlineTokens(text)
+    .map((tok) => {
+      if (tok.type === 'text') return escapeHtml(tok.value);
+      if (tok.type === 'bold') return `<strong>${escapeHtml(tok.value)}</strong>`;
+      if (tok.type === 'italic') return `<em>${escapeHtml(tok.value)}</em>`;
+      if (tok.type === 'cite') return `<span class="text-sky-700 font-semibold">[${escapeHtml(tok.key)}]</span>`;
+      if (tok.type === 'gls') return `<span class="underline decoration-dotted">${escapeHtml(tok.key)}</span>`;
+      if (tok.type === 'fn') {
+        footnotesBucket.push(tok.text);
+        const num = footnotesBucket.length;
+        return `<sup class="text-sky-700 font-bold px-0.5">[${num}]</sup>`;
       }
-    });
+      if (tok.type === 'math') {
+        try {
+          return `<span dir="ltr" class="inline-block px-0.5">${katex.renderToString(tok.tex, {
+            displayMode: false,
+            throwOnError: false,
+          })}</span>`;
+        } catch {
+          return escapeHtml(tok.tex);
+        }
+      }
+      return '';
+    })
+    .join('');
 }
 
 export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps) {
@@ -124,16 +137,32 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
         </div>
       </section>
 
-      {/* 3. Persian Abstract & Auto-Generated TOC / LoF / LoT */}
+      {/* 3. Dedication, Acknowledgement, Abstract & Auto-Generated TOC / LoF / LoT */}
+      {form.includeDedication && form.dedicationFa.trim() && (
+        <section className="print-page-break rounded-2xl border border-slate-200 bg-white p-8 shadow-xs space-y-3">
+          <h2 className="text-base font-extrabold">تقدیم به:</h2>
+          <p className="text-sm leading-7 text-left">{form.dedicationFa}</p>
+        </section>
+      )}
+
+      {form.includeAcknowledgement && form.acknowledgementFa.trim() && (
+        <section className="print-page-break rounded-2xl border border-slate-200 bg-white p-8 shadow-xs space-y-3">
+          <h2 className="text-center text-lg font-extrabold">قدردانی</h2>
+          <p className="text-sm leading-7 text-justify">{form.acknowledgementFa}</p>
+        </section>
+      )}
+
       <section className="print-page-break rounded-2xl border border-slate-200 bg-white p-8 shadow-xs space-y-6">
         <div className="space-y-2">
-          <h2 className="text-lg font-extrabold">چکیده</h2>
-          <p className="text-sm leading-7 text-justify">{form.abstractFa}</p>
-          <p className="text-xs font-bold text-slate-700">واژگان کلیدی: {form.keywordsFa}</p>
+          <h2 className="text-lg font-extrabold">{isEnMain ? 'Abstract' : 'چکیده'}</h2>
+          <p className="text-sm leading-7 text-justify">{isEnMain ? form.abstractEn : form.abstractFa}</p>
+          <p className="text-xs font-bold text-slate-700">
+            {isEnMain ? `Keywords: ${form.keywordsEn}` : `واژگان کلیدی: ${form.keywordsFa}`}
+          </p>
         </div>
 
         <div className="border-t border-slate-200 pt-4 space-y-2">
-          <h2 className="text-lg font-extrabold">فهرست مطالب (تولید خودکار)</h2>
+          <h2 className="text-lg font-extrabold">{isEnMain ? 'Table of Contents' : 'فهرست مطالب (تولید خودکار)'}</h2>
           <ul className="space-y-1 text-sm">
             {outline.toc.map((item, idx) => (
               <li
@@ -142,11 +171,15 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
                   item.level === 1
                     ? 'font-bold text-slate-900 pt-1'
                     : item.level === 2
-                      ? 'pr-5 text-slate-700'
-                      : 'pr-9 text-xs text-slate-600'
+                      ? isEnMain
+                        ? 'pl-5 text-slate-700'
+                        : 'pr-5 text-slate-700'
+                      : isEnMain
+                        ? 'pl-9 text-xs text-slate-600'
+                        : 'pr-9 text-xs text-slate-600'
                 }
               >
-                {item.level === 1 ? `فصل ${item.chapterIndex}: ` : ''}
+                {item.level === 1 ? (isEnMain ? `Chapter ${item.chapterIndex}: ` : `فصل ${item.chapterIndex}: `) : ''}
                 {item.title}
               </li>
             ))}
@@ -155,11 +188,12 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
 
         {outline.figures.length > 0 && (
           <div className="border-t border-slate-200 pt-4 space-y-1.5">
-            <h3 className="text-base font-bold">فهرست اشکال و نمودارها</h3>
+            <h3 className="text-base font-bold">{isEnMain ? 'List of Figures' : 'فهرست اشکال و نمودارها'}</h3>
             <ul className="space-y-1 text-xs text-slate-700">
               {outline.figures.map((f, idx) => (
                 <li key={idx}>
-                  شکل {f.number}: {f.caption}
+                  {isEnMain ? `Figure ${f.number}: ` : `شکل ${f.number}: `}
+                  {f.caption}
                 </li>
               ))}
             </ul>
@@ -168,11 +202,12 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
 
         {outline.tables.length > 0 && (
           <div className="border-t border-slate-200 pt-4 space-y-1.5">
-            <h3 className="text-base font-bold">فهرست جداول</h3>
+            <h3 className="text-base font-bold">{isEnMain ? 'List of Tables' : 'فهرست جداول'}</h3>
             <ul className="space-y-1 text-xs text-slate-700">
               {outline.tables.map((t, idx) => (
                 <li key={idx}>
-                  جدول {t.number}: {t.caption}
+                  {isEnMain ? `Table ${t.number}: ` : `جدول ${t.number}: `}
+                  {t.caption}
                 </li>
               ))}
             </ul>
@@ -187,6 +222,8 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
         const blocks = parseChapterBody(ch.body);
         let figNum = 0;
         let tabNum = 0;
+        let eqNum = 0;
+        const chapterFootnotes: string[] = [];
 
         return (
           <section
@@ -218,7 +255,7 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
                   <p
                     key={bIdx}
                     className="text-sm leading-8 text-justify text-slate-800"
-                    dangerouslySetInnerHTML={{ __html: renderInlineText(block.text) }}
+                    dangerouslySetInnerHTML={{ __html: renderInlineText(block.text, chapterFootnotes) }}
                   />
                 );
               }
@@ -227,20 +264,30 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
                   <blockquote
                     key={bIdx}
                     className="border-r-4 border-sky-600 bg-slate-50 px-4 py-2 text-sm italic text-slate-700"
-                    dangerouslySetInnerHTML={{ __html: renderInlineText(block.text) }}
+                    dangerouslySetInnerHTML={{ __html: renderInlineText(block.text, chapterFootnotes) }}
                   />
                 );
               }
               if (block.type === 'list') {
                 return (
-                  <ul key={bIdx} className="list-disc space-y-1 pr-6 text-sm text-slate-800">
+                  <ul key={bIdx} className={`list-disc space-y-1 text-sm text-slate-800 ${isEnMain ? 'pl-6' : 'pr-6'}`}>
                     {block.items.map((item, i) => (
-                      <li key={i} dangerouslySetInnerHTML={{ __html: renderInlineText(item) }} />
+                      <li key={i} dangerouslySetInnerHTML={{ __html: renderInlineText(item, chapterFootnotes) }} />
                     ))}
                   </ul>
                 );
               }
+              if (block.type === 'orderedList') {
+                return (
+                  <ol key={bIdx} className={`list-decimal space-y-1 text-sm text-slate-800 ${isEnMain ? 'pl-6' : 'pr-6'}`}>
+                    {block.items.map((item, i) => (
+                      <li key={i} dangerouslySetInnerHTML={{ __html: renderInlineText(item, chapterFootnotes) }} />
+                    ))}
+                  </ol>
+                );
+              }
               if (block.type === 'math') {
+                eqNum += 1;
                 let html = '';
                 try {
                   html = katex.renderToString(block.tex, { displayMode: true, throwOnError: false });
@@ -251,9 +298,13 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
                   <div
                     key={bIdx}
                     dir="ltr"
-                    className="my-3 overflow-x-auto rounded-xl bg-slate-50/70 py-2 text-center"
-                    dangerouslySetInnerHTML={{ __html: html }}
-                  />
+                    className="my-3 flex items-center justify-between gap-3 overflow-x-auto rounded-xl bg-slate-50/70 px-4 py-2"
+                  >
+                    <div className="flex-1 text-center" dangerouslySetInnerHTML={{ __html: html }} />
+                    <span className="shrink-0 text-xs font-semibold text-slate-500">
+                      ({chNum}-{eqNum})
+                    </span>
+                  </div>
                 );
               }
               if (block.type === 'code') {
@@ -307,15 +358,33 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
               }
               return null;
             })}
+
+            {chapterFootnotes.length > 0 && (
+              <div className="mt-6 border-t border-slate-300 pt-3 space-y-1">
+                <p className="text-[11px] font-bold text-slate-500">
+                  {isEnMain ? 'Footnotes' : 'پانویس‌ها'}
+                </p>
+                <ol className="space-y-1 text-xs text-slate-700">
+                  {chapterFootnotes.map((fnText, fIdx) => {
+                    const isAscii = /^[\x00-\x7F]+$/.test(fnText.trim());
+                    return (
+                      <li key={fIdx} dir={isAscii ? 'ltr' : undefined} className={isAscii ? 'text-left font-sans' : ''}>
+                        <span className="font-bold text-sky-700">[{fIdx + 1}]</span> {fnText}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            )}
           </section>
         );
       })}
 
-      {/* 5. References & English Title Page */}
+      {/* 5. References & English Abstract & English Title Page */}
       {(form.customReferences?.length ?? 0) > 0 && (
         <section className="print-page-break rounded-2xl border border-slate-200 bg-white p-8 shadow-xs space-y-3">
-          <h2 className="text-lg font-extrabold">فهرست منابع و مآخذ</h2>
-          <ol className="list-decimal pr-6 space-y-2 text-sm">
+          <h2 className="text-lg font-extrabold">{isEnMain ? 'References' : 'فهرست منابع و مآخذ'}</h2>
+          <ol className={`list-decimal space-y-2 text-sm ${isEnMain ? 'pl-6' : 'pr-6'}`}>
             {form.customReferences.map((ref) => (
               <li key={ref.id}>
                 {ref.author} ({ref.year}). <strong>{ref.title}</strong>. {ref.venue}.
@@ -324,6 +393,12 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
           </ol>
         </section>
       )}
+
+      <section dir="ltr" className="print-page-break rounded-2xl border border-slate-200 bg-white p-8 shadow-xs space-y-3">
+        <h2 className="text-lg font-extrabold">Abstract</h2>
+        <p className="text-sm leading-7 text-justify">{form.abstractEn}</p>
+        <p className="text-xs font-bold text-slate-700">Keywords: {form.keywordsEn}</p>
+      </section>
 
       <section dir="ltr" className="rounded-2xl border border-slate-200 bg-white p-8 shadow-xs text-center space-y-5">
         <img src="./assets/img/logo-en.png" alt="University of Tehran Logo" className="mx-auto h-16 w-auto object-contain" />

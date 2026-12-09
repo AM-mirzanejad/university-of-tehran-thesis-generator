@@ -331,7 +331,79 @@ try {
     if (!insertBtn) throw new Error('Missing Table insert button');
     insertBtn.click();
   })()`);
-  await new Promise((r) => setTimeout(r, 350));
+  await new Promise((r) => setTimeout(r, 250));
+
+  // Open FootnoteModal and insert footnote
+  await cdp.eval(`(() => {
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'پانویس');
+    if (!btn) throw new Error('Missing Footnote button');
+    btn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  await cdp.eval(`(() => {
+    const ta = [...document.querySelectorAll('textarea')].find(t => t.placeholder.includes('Deep Learning'));
+    if (!ta) throw new Error('Missing Footnote textarea');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+    setter.call(ta, 'پانویس آزمایشی استودیو');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    ta.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await new Promise((r) => setTimeout(r, 100));
+  await cdp.eval(`(() => {
+    const insertBtn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'درج پانویس در متن');
+    if (!insertBtn) throw new Error('Missing Footnote insert button');
+    insertBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+
+  // Open CiteGlossaryModal and insert citation
+  await cdp.eval(`(() => {
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('منبع و واژه‌نامه'));
+    if (!btn) throw new Error('Missing Cite/Glossary button');
+    btn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  await cdp.eval(`(() => {
+    const refBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('Khalighi87xepersian'));
+    if (!refBtn) throw new Error('Missing builtin citation item');
+    refBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+
+  // Test Pie Chart in ChartModal
+  await cdp.eval(`(() => {
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('ساخت نمودار'));
+    btn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  await cdp.eval(`(() => {
+    const sel = document.querySelector('select');
+    if (sel) {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+      setter.call(sel, 'pie');
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  })()`);
+  await new Promise((r) => setTimeout(r, 250));
+  await cdp.eval(`(() => {
+    const insertBtn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'تبدیل به تصویر و درج در فصل');
+    insertBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 300));
+
+  // Test adding a new chapter
+  await cdp.eval(`(() => {
+    const addChBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('فصل جدید'));
+    if (!addChBtn) throw new Error('Missing Add Chapter button');
+    addChBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  // Switch back to chapter 1 for screenshot & assertions
+  await cdp.eval(`(() => {
+    const ch1Btn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'فصل 1');
+    if (ch1Btn) ch1Btn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 250));
 
   const studioAssertions = await cdp.eval(`(() => {
     const text = document.body.innerText;
@@ -343,13 +415,19 @@ try {
       hasToc: text.includes('فهرست مطالب'),
       hasLof: text.includes('فهرست اشکال'),
       hasLot: text.includes('فهرست جداول'),
+      hasFootnotes: text.includes('پانویس‌ها') && text.includes('پانویس آزمایشی استودیو'),
+      hasWordCount: text.includes('تعداد کل واژه‌ها:'),
+      hasChapter6: text.includes('فصل 6'),
     };
   })()`);
   assert.ok(studioAssertions.hasLogo, 'Live Studio preview should display loaded UT logo');
   assert.ok(studioAssertions.hasKatex, 'Live Studio preview should render KaTeX formulas');
   assert.ok(studioAssertions.hasToc && studioAssertions.hasLof && studioAssertions.hasLot, 'Live Studio preview should generate ToC/LoF/LoT');
+  assert.ok(studioAssertions.hasFootnotes, 'Live Studio preview should render numbered footnotes');
+  assert.ok(studioAssertions.hasWordCount, 'Live Studio should show live word counter');
+  assert.ok(studioAssertions.hasChapter6, 'Add Chapter should create فصل 6');
   await cdp.screenshot('09-online-studio.png');
-  console.log('Online Thesis Studio (Math, Chart, Table, KaTeX, UT logo, ToC/LoF/LoT) verified.');
+  console.log('Online Thesis Studio (Math, Pie/Bar Charts, Table, Footnotes, Cite/Glossary, Word Count, Chapters, KaTeX, UT logo, ToC/LoF/LoT) verified.');
 
   // Return to Step 6 and go to Step 7 Getting Started
   await cdp.eval(`(() => {

@@ -17,8 +17,18 @@ export type ChapterBlock =
   | { type: 'table'; caption: string; rows: string[][] }
   | { type: 'quote'; text: string }
   | { type: 'list'; items: string[] }
+  | { type: 'orderedList'; items: string[] }
   | { type: 'code'; lang: string; code: string }
   | { type: 'paragraph'; text: string };
+
+export type InlineToken =
+  | { type: 'text'; value: string }
+  | { type: 'bold'; value: string }
+  | { type: 'italic'; value: string }
+  | { type: 'math'; tex: string }
+  | { type: 'cite'; key: string }
+  | { type: 'gls'; key: string }
+  | { type: 'fn'; text: string };
 
 export interface DocumentOutline {
   toc: Array<{ level: 1 | 2 | 3; title: string; chapterIndex: number }>;
@@ -84,11 +94,18 @@ export function parseChapterBody(body: string): ChapterBlock[] {
       const caption = trimmed.slice('[[table:'.length, -2).trim() || 'جدول';
       const tableLines: string[] = [];
       i += 1;
-      while (i < lines.length && lines[i].trim() !== '[[/table]]') {
+      while (i < lines.length && !lines[i].trim().startsWith('[[/table]]')) {
         if (lines[i].trim()) tableLines.push(lines[i]);
         i += 1;
       }
-      if (i < lines.length) i += 1;
+      if (i < lines.length) {
+        const rest = lines[i].trim().slice('[[/table]]'.length).trim();
+        if (rest) {
+          lines[i] = rest;
+        } else {
+          i += 1;
+        }
+      }
       const delimiter = tableLines.some((l) => l.includes('\t')) ? '\t' : '|';
       const rows = tableLines.map((l) =>
         l
@@ -144,6 +161,17 @@ export function parseChapterBody(body: string): ChapterBlock[] {
       continue;
     }
 
+    // Ordered list: 1. item / 2) item
+    if (/^\d+[.)]\s+/.test(trimmed)) {
+      const items: string[] = [];
+      while (i < lines.length && /^\d+[.)]\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^\d+[.)]\s+/, '').trim());
+        i += 1;
+      }
+      blocks.push({ type: 'orderedList', items });
+      continue;
+    }
+
     // Normal paragraph (collect until blank line or block starter)
     const paraLines: string[] = [trimmed];
     i += 1;
@@ -159,7 +187,8 @@ export function parseChapterBody(body: string): ChapterBlock[] {
         next.startsWith('![') ||
         next.startsWith('> ') ||
         next.startsWith('- ') ||
-        next.startsWith('* ')
+        next.startsWith('* ') ||
+        /^\d+[.)]\s+/.test(next)
       ) {
         break;
       }
@@ -202,32 +231,71 @@ export function extractDocumentOutline(chapters: ThesisChapterDraft[], lang: Doc
   return { toc, figures, tables };
 }
 
-function inlineTextToLatex(text: string): string {
-  // Preserve @cite[key], @gls[key], and $inline math$ safely while escaping prose
-  const tokens: Array<{ placeholder: string; latex: string }> = [];
-  let idx = 0;
-  let working = text
-    .replace(/@cite\[([a-zA-Z0-9_:.-]+)\]/g, (_m, k) => {
-      const ph = `@@TOK${idx++}@@`;
-      tokens.push({ placeholder: ph, latex: `\\cite{${k}}` });
-      return ph;
-    })
-    .replace(/@gls\[([a-zA-Z0-9_:.-]+)\]/g, (_m, k) => {
-      const ph = `@@TOK${idx++}@@`;
-      tokens.push({ placeholder: ph, latex: `\\gls{${k}}` });
-      return ph;
-    })
-    .replace(/\$([^$\n]+)\$/g, (_m, math) => {
-      const ph = `@@TOK${idx++}@@`;
-      tokens.push({ placeholder: ph, latex: `$${math}$` });
-      return ph;
-    });
+export function parseInlineTokens(text: string): InlineToken[] {
+  const tokens: InlineToken[] = [];
+  const pattern =
+    /@cite\[([a-zA-Z0-9_:.-]+)\]|@gls\[([a-zA-Z0-9_:.-]+)\]|@fn\[([^\]]+)\]|(?<!\$)\$([^$\n]+)\$(?!\$)|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
 
-  working = escapeLatex(working);
-  for (const t of tokens) {
-    working = working.replace(t.placeholder, t.latex);
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      tokens.push({ type: 'text', value: text.slice(lastIndex, match.index) });
+    }
+    if (match[1] !== undefined) {
+      tokens.push({ type: 'cite', key: match[1] });
+    } else if (match[2] !== undefined) {
+      tokens.push({ type: 'gls', key: match[2] });
+    } else if (match[3] !== undefined) {
+      tokens.push({ type: 'fn', text: match[3] });
+    } else if (match[4] !== undefined) {
+      tokens.push({ type: 'math', tex: match[4] });
+    } else if (match[5] !== undefined) {
+      tokens.push({ type: 'bold', value: match[5] });
+    } else if (match[6] !== undefined) {
+      tokens.push({ type: 'italic', value: match[6] });
+    }
+    lastIndex = pattern.lastIndex;
   }
-  return working;
+
+  if (lastIndex < text.length) {
+    tokens.push({ type: 'text', value: text.slice(lastIndex) });
+  }
+  return tokens;
+}
+
+function isPureLatinText(s: string): boolean {
+  return /^[\x00-\x7F]+$/.test(s.trim());
+}
+
+function inlineTextToLatex(text: string): string {
+  return parseInlineTokens(text)
+    .map((tok) => {
+      if (tok.type === 'text') return escapeLatex(tok.value);
+      if (tok.type === 'bold') return `\\textbf{${escapeLatex(tok.value)}}`;
+      if (tok.type === 'italic') return `\\textit{${escapeLatex(tok.value)}}`;
+      if (tok.type === 'math') return `$${tok.tex}$`;
+      if (tok.type === 'cite') return `\\cite{${tok.key}}`;
+      if (tok.type === 'gls') return `\\gls{${tok.key}}`;
+      if (tok.type === 'fn') {
+        const escaped = escapeLatex(tok.text);
+        return isPureLatinText(tok.text) ? `\\LTRfootnote{${escaped}}` : `\\footnote{${escaped}}`;
+      }
+      return '';
+    })
+    .join('');
+}
+
+export function countChapterWords(body: string): number {
+  const cleaned = body
+    .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[.*?\]\(media:[^)]+\)/g, ' ')
+    .replace(/\[\[\/?table(?::[^\]]*)?\]\]/g, ' ')
+    .replace(/@(?:cite|gls)\[[^\]]+\]/g, ' ')
+    .replace(/@fn\[([^\]]+)\]/g, ' $1 ')
+    .replace(/[#>*_`|\-]/g, ' ');
+  return cleaned.trim().split(/\s+/).filter(Boolean).length;
 }
 
 export function renderChapterDraftToLatex(
@@ -261,6 +329,12 @@ export function renderChapterDraftToLatex(
         out.push(`\t\\item ${inlineTextToLatex(item)}`);
       }
       out.push(`\\end{itemize}`, '');
+    } else if (block.type === 'orderedList') {
+      out.push(`\\begin{enumerate}`);
+      for (const item of block.items) {
+        out.push(`\t\\item ${inlineTextToLatex(item)}`);
+      }
+      out.push(`\\end{enumerate}`, '');
     } else if (block.type === 'math') {
       eqCount += 1;
       out.push(

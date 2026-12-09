@@ -2,10 +2,13 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
+  Footer,
+  FootnoteReferenceRun,
   HeadingLevel,
   ImageRun,
   Packer,
   PageBreak,
+  PageNumber,
   Paragraph,
   Table,
   TableCell,
@@ -15,7 +18,12 @@ import {
   WidthType,
   convertMillimetersToTwip,
 } from 'docx';
-import { extractDocumentOutline, parseChapterBody, resolveChapterDrafts } from './chapter-parser.js';
+import {
+  extractDocumentOutline,
+  parseChapterBody,
+  parseInlineTokens,
+  resolveChapterDrafts,
+} from './chapter-parser.js';
 import { getDegreeProfile, getFacultyProfile } from './profiles.js';
 import type { AssetBundle, ThesisFormInput, ThesisMediaAsset } from './types.js';
 
@@ -126,10 +134,79 @@ function simpleBorderedTable(rows: string[][], rtl = true): Table {
   });
 }
 
-function cleanInlineMarkersForWord(text: string): string {
-  return text
-    .replace(/@cite\[([a-zA-Z0-9_:.-]+)\]/g, '[$1]')
-    .replace(/@gls\[([a-zA-Z0-9_:.-]+)\]/g, '$1');
+function buildInlineRuns(
+  text: string,
+  opts: {
+    rtl: boolean;
+    size?: number;
+    font?: string;
+    bold?: boolean;
+    prefix?: string;
+  },
+  registerFootnote: (fnText: string) => number,
+): Array<TextRun | FootnoteReferenceRun> {
+  const isRtl = opts.rtl;
+  const size = opts.size ?? 26;
+  const font = opts.font ?? (isRtl ? 'B Nazanin' : 'Times New Roman');
+  const runs: Array<TextRun | FootnoteReferenceRun> = [];
+
+  if (opts.prefix) {
+    runs.push(
+      new TextRun({
+        text: opts.prefix,
+        bold: opts.bold,
+        size,
+        font,
+        rightToLeft: isRtl,
+      }),
+    );
+  }
+
+  for (const tok of parseInlineTokens(text)) {
+    if (tok.type === 'text') {
+      runs.push(new TextRun({ text: tok.value, bold: opts.bold, size, font, rightToLeft: isRtl }));
+    } else if (tok.type === 'bold') {
+      runs.push(new TextRun({ text: tok.value, bold: true, size, font, rightToLeft: isRtl }));
+    } else if (tok.type === 'italic') {
+      runs.push(new TextRun({ text: tok.value, italics: true, bold: opts.bold, size, font, rightToLeft: isRtl }));
+    } else if (tok.type === 'math') {
+      runs.push(new TextRun({ text: tok.tex, size: Math.max(20, size - 2), font: 'Cambria Math', rightToLeft: false }));
+    } else if (tok.type === 'cite') {
+      runs.push(new TextRun({ text: `[${tok.key}]`, bold: true, size, font, rightToLeft: false }));
+    } else if (tok.type === 'gls') {
+      runs.push(new TextRun({ text: tok.key, italics: true, size, font, rightToLeft: false }));
+    } else if (tok.type === 'fn') {
+      const fnId = registerFootnote(tok.text);
+      runs.push(new FootnoteReferenceRun(fnId));
+    }
+  }
+
+  return runs;
+}
+
+function pInline(
+  text: string,
+  opts: {
+    rtl: boolean;
+    size?: number;
+    spacingAfter?: number;
+    spacingBefore?: number;
+    align?: (typeof AlignmentType)[keyof typeof AlignmentType];
+    prefix?: string;
+  },
+  registerFootnote: (fnText: string) => number,
+): Paragraph {
+  const isRtl = opts.rtl;
+  return new Paragraph({
+    bidirectional: isRtl,
+    alignment: opts.align ?? (isRtl ? AlignmentType.JUSTIFIED : AlignmentType.LEFT),
+    spacing: {
+      after: opts.spacingAfter ?? 160,
+      before: opts.spacingBefore ?? 0,
+      line: 320,
+    },
+    children: buildInlineRuns(text, { rtl: isRtl, size: opts.size, prefix: opts.prefix }, registerFootnote),
+  });
 }
 
 export async function createThesisDocxBytes(
@@ -152,6 +229,29 @@ export async function createThesisDocxBytes(
   const lionBytes = assets.binaryFiles['img/lion.jpg'];
 
   const children: Array<Paragraph | Table | TableOfContents> = [];
+  const footnotes: Record<number, { children: Paragraph[] }> = {};
+  let nextFootnoteId = 1;
+  const registerFootnote = (fnText: string): number => {
+    const id = nextFootnoteId++;
+    const fnRtl = !/^[\x00-\x7F]+$/.test(fnText.trim());
+    footnotes[id] = {
+      children: [
+        new Paragraph({
+          bidirectional: fnRtl,
+          alignment: fnRtl ? AlignmentType.RIGHT : AlignmentType.LEFT,
+          children: [
+            new TextRun({
+              text: fnText.trim(),
+              size: 20,
+              font: fnRtl ? 'B Nazanin' : 'Times New Roman',
+              rightToLeft: fnRtl,
+            }),
+          ],
+        }),
+      ],
+    };
+    return id;
+  };
 
   // 1. Cover Page
   if (logoFaBytes) {
@@ -251,29 +351,29 @@ export async function createThesisDocxBytes(
   );
 
   // 7. Table of Contents + Lists of Figures & Tables
+  const isEnMain = input.mainLanguage === 'en';
   children.push(new Paragraph({ children: [new PageBreak()] }));
-  children.push(pRtl('فهرست مطالب', { bold: true, size: 32, spacingAfter: 160 }));
-  children.push(new TableOfContents('فهرست مطالب', { hyperlink: true, headingStyleRange: '1-3' }));
+  children.push(pRtl(isEnMain ? 'Table of Contents' : 'فهرست مطالب', { bold: true, size: 32, spacingAfter: 160, rtl: !isEnMain }));
+  children.push(new TableOfContents(isEnMain ? 'Table of Contents' : 'فهرست مطالب', { hyperlink: true, headingStyleRange: '1-3' }));
   for (const item of outline.toc) {
-    const prefix = item.level === 1 ? `فصل ${item.chapterIndex}: ` : item.level === 2 ? '   • ' : '      - ';
-    children.push(pRtl(`${prefix}${item.title}`, { bold: item.level === 1, size: item.level === 1 ? 24 : 22, spacingAfter: 60 }));
+    const prefix = item.level === 1 ? (isEnMain ? `Chapter ${item.chapterIndex}: ` : `فصل ${item.chapterIndex}: `) : item.level === 2 ? '   • ' : '      - ';
+    children.push(pRtl(`${prefix}${item.title}`, { bold: item.level === 1, size: item.level === 1 ? 24 : 22, spacingAfter: 60, rtl: !isEnMain }));
   }
 
   if (outline.figures.length > 0) {
-    children.push(pRtl('فهرست اشکال و نمودارها', { bold: true, size: 28, spacingBefore: 240, spacingAfter: 120 }));
+    children.push(pRtl(isEnMain ? 'List of Figures' : 'فهرست اشکال و نمودارها', { bold: true, size: 28, spacingBefore: 240, spacingAfter: 120, rtl: !isEnMain }));
     for (const f of outline.figures) {
-      children.push(pRtl(`شکل ${f.number}: ${f.caption}`, { size: 22, spacingAfter: 60 }));
+      children.push(pRtl(isEnMain ? `Figure ${f.number}: ${f.caption}` : `شکل ${f.number}: ${f.caption}`, { size: 22, spacingAfter: 60, rtl: !isEnMain }));
     }
   }
   if (outline.tables.length > 0) {
-    children.push(pRtl('فهرست جداول', { bold: true, size: 28, spacingBefore: 240, spacingAfter: 120 }));
+    children.push(pRtl(isEnMain ? 'List of Tables' : 'فهرست جداول', { bold: true, size: 28, spacingBefore: 240, spacingAfter: 120, rtl: !isEnMain }));
     for (const t of outline.tables) {
-      children.push(pRtl(`جدول ${t.number}: ${t.caption}`, { size: 22, spacingAfter: 60 }));
+      children.push(pRtl(isEnMain ? `Table ${t.number}: ${t.caption}` : `جدول ${t.number}: ${t.caption}`, { size: 22, spacingAfter: 60, rtl: !isEnMain }));
     }
   }
 
   // 8. Chapters
-  const isEnMain = input.mainLanguage === 'en';
   chapters.forEach((ch, chIdx) => {
     const chNum = chIdx + 1;
     const chTitle = isEnMain ? ch.titleEn || ch.titleFa : ch.titleFa || ch.titleEn;
@@ -290,6 +390,7 @@ export async function createThesisDocxBytes(
 
     let figNum = 0;
     let tabNum = 0;
+    let eqNum = 0;
     for (const block of parseChapterBody(ch.body)) {
       if (block.type === 'heading2') {
         children.push(
@@ -314,23 +415,23 @@ export async function createThesisDocxBytes(
           }),
         );
       } else if (block.type === 'paragraph') {
-        children.push(pRtl(cleanInlineMarkersForWord(block.text), { size: 26, rtl: !isEnMain }));
+        children.push(pInline(block.text, { rtl: !isEnMain }, registerFootnote));
       } else if (block.type === 'quote') {
         children.push(
-          pRtl(`«${cleanInlineMarkersForWord(block.text)}»`, {
-            size: 24,
-            spacingBefore: 100,
-            spacingAfter: 140,
-            rtl: !isEnMain,
-          }),
+          pInline(block.text, { rtl: !isEnMain, size: 24, spacingBefore: 100, spacingAfter: 140, prefix: '«' }, registerFootnote),
         );
       } else if (block.type === 'list') {
         for (const item of block.items) {
-          children.push(pRtl(`• ${cleanInlineMarkersForWord(item)}`, { size: 24, spacingAfter: 80, rtl: !isEnMain }));
+          children.push(pInline(item, { rtl: !isEnMain, size: 24, spacingAfter: 80, prefix: '• ' }, registerFootnote));
         }
+      } else if (block.type === 'orderedList') {
+        block.items.forEach((item, idx) => {
+          children.push(pInline(item, { rtl: !isEnMain, size: 24, spacingAfter: 80, prefix: `${idx + 1}. ` }, registerFootnote));
+        });
       } else if (block.type === 'math') {
+        eqNum += 1;
         children.push(
-          pRtl(block.tex, {
+          pRtl(`${block.tex}    (${chNum}-${eqNum})`, {
             size: 22,
             align: AlignmentType.CENTER,
             font: 'Cambria Math',
@@ -422,6 +523,7 @@ export async function createThesisDocxBytes(
 
   const doc = new Document({
     features: { updateFields: true },
+    footnotes: Object.keys(footnotes).length > 0 ? footnotes : undefined,
     sections: [
       {
         properties: {
@@ -437,6 +539,22 @@ export async function createThesisDocxBytes(
               left: convertMillimetersToTwip(25),
             },
           },
+        },
+        footers: {
+          default: new Footer({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [
+                  new TextRun({
+                    children: [PageNumber.CURRENT],
+                    size: 20,
+                    font: isEnMain ? 'Times New Roman' : 'B Nazanin',
+                  }),
+                ],
+              }),
+            ],
+          }),
         },
         children,
       },
