@@ -8,6 +8,7 @@ import {
   BookOpen,
   BookOpenCheck,
   CheckCircle2,
+  ChevronDown,
   Code2,
   Download,
   FileArchive,
@@ -50,8 +51,8 @@ import {
   type ThesisFormInput,
   type ThesisMediaAsset,
 } from '@generator/index';
+import { AiAssistantModal } from '../components/AiAssistantModal';
 import { AcademicBlocksModal, TemplateBankModal } from '../components/DisciplineToolsModal';
-import { importDocxFileToStudio } from '../utils/docxImporter';
 import {
   CalloutModal,
   ChartModal,
@@ -64,6 +65,7 @@ import {
 } from '../components/StudioDialogs';
 import { ThesisDocumentView } from '../components/ThesisDocumentView';
 import { loadBrowserAssets } from '../utils/assetLoader';
+import { importDocxFileToStudio } from '../utils/docxImporter';
 
 interface ThesisStudioProps {
   form: ThesisFormInput;
@@ -98,13 +100,17 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
   const [mediaOpen, setMediaOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [academicOpen, setAcademicOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
 
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const [frontmatterOpen, setFrontmatterOpen] = useState(false);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [findQuery, setFindQuery] = useState('');
   const [replaceQuery, setReplaceQuery] = useState('');
   const [fullPreview, setFullPreview] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(true);
   const [undoStack, setUndoStack] = useState<Record<string, string[]>>({});
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
@@ -133,7 +139,6 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
     };
   }, [chapters, outline, form.abstractFa]);
 
-  // Initialize chapterDrafts in form state if not yet customized
   useEffect(() => {
     if (!form.chapterDrafts || form.chapterDrafts.length === 0) {
       onChange('chapterDrafts', chapters);
@@ -424,83 +429,140 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
   };
 
   return (
-    <div className="space-y-4">
-      {/* Studio Top Bar */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+    <div className="space-y-3.5">
+      {/* Hidden File Inputs */}
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+        className="hidden"
+        onChange={handleUploadImage}
+      />
+      <input
+        ref={docxImportInputRef}
+        type="file"
+        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        className="hidden"
+        onChange={handleImportDocx}
+      />
+      <input
+        ref={jsonImportInputRef}
+        type="file"
+        accept=".json,application/json"
+        className="hidden"
+        onChange={handleImportBackupJson}
+      />
+
+      {/* Clean Unified Top Bar */}
+      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={onBackToWizard}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
           >
             <ArrowRight className="h-4 w-4" />
-            <span>بازگشت به مشخصات</span>
+            <span>بازگشت</span>
           </button>
           <div>
             <h1 className="text-sm font-extrabold text-slate-900 sm:text-base">استودیو نگارش آنلاین پایان‌نامه</h1>
-            <p className="text-[11px] text-slate-500">تمام فصل‌ها، فرمول‌ها، تصاویر و فهرست‌ها خودکار به Word، PDF و LaTeX تبدیل می‌شوند</p>
+            <p className="text-[11px] text-slate-500">
+              {stats.totalWords.toLocaleString('fa-IR')} واژه • {stats.figures} شکل • {stats.tables} جدول • ذخیره خودکار فعال
+            </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => setAiOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-violet-700 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-violet-800"
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>دستیار هوش مصنوعی</span>
+          </button>
+
+          <button
+            type="button"
             disabled={exporting !== null}
             onClick={handleExportDocx}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-sky-700 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-sky-700 disabled:opacity-60"
           >
             {exporting === 'docx' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
-            <span>دانلود Word (.docx)</span>
+            <span>Word (.docx)</span>
           </button>
 
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700"
           >
             <Printer className="h-4 w-4" />
-            <span>ذخیره / چاپ PDF فوری</span>
+            <span>PDF فوری</span>
           </button>
 
           <button
             type="button"
             disabled={exporting !== null}
             onClick={handleExportZip}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-slate-800 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-60"
           >
             {exporting === 'zip' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileArchive className="h-4 w-4" />}
-            <span>دانلود LaTeX (.zip)</span>
+            <span>LaTeX (.zip)</span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleDownloadBackupJson}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-            title="ذخیره نسخه پشتیبان پروژه روی سیستم"
-          >
-            <Download className="h-4 w-4" />
-            <span className="hidden sm:inline">پشتیبان</span>
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setFileMenuOpen((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              <span>فایل</span>
+              <ChevronDown className="h-3.5 w-3.5" />
+            </button>
+            {fileMenuOpen && (
+              <div className="absolute left-0 top-full z-30 mt-1.5 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFileMenuOpen(false);
+                    docxImportInputRef.current?.click();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <FileUp className="h-3.5 w-3.5 text-sky-600" />
+                  <span>ورود فایل Word (.docx)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFileMenuOpen(false);
+                    handleDownloadBackupJson();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Download className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>ذخیره پشتیبان (.json)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFileMenuOpen(false);
+                    jsonImportInputRef.current?.click();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <FolderOpen className="h-3.5 w-3.5 text-amber-600" />
+                  <span>بازیابی پشتیبان (.json)</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Live Stats & Pro Controls Bar */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-600">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span>
-            تعداد کل واژه‌ها: <strong className="text-slate-900">{stats.totalWords.toLocaleString('fa-IR')}</strong>
-          </span>
-          <span>•</span>
-          <span>
-            بخش جاری: <strong className="text-slate-900">{currentChapter ? countChapterWords(currentChapter.body).toLocaleString('fa-IR') : '۰'} واژه</strong>
-          </span>
-          <span>•</span>
-          <span>
-            شکل‌ها: <strong className="text-slate-900">{stats.figures}</strong> | جداول:{' '}
-            <strong className="text-slate-900">{stats.tables}</strong> | معادلات:{' '}
-            <strong className="text-slate-900">{stats.equations}</strong>
-          </span>
-        </div>
+      {/* Quick Secondary Strip */}
+      <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2 text-xs text-slate-600">
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
@@ -509,6 +571,7 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
           >
             {outlineOpen ? 'بستن ساختار و چک کیفیت' : 'ساختار و چک کیفیت'}
           </button>
+          <span className="text-slate-300">|</span>
           <button
             type="button"
             onClick={() => setFrontmatterOpen((v) => !v)}
@@ -516,16 +579,56 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
           >
             {frontmatterOpen ? 'بستن چکیده و صفحات آغازین' : 'ویرایش سریع چکیده، تقدیم و قدردانی'}
           </button>
+          <span className="text-slate-300">|</span>
           <button
             type="button"
-            onClick={() => setFullPreview((v) => !v)}
-            className="hidden lg:inline-flex items-center gap-1 font-bold text-slate-700 hover:text-slate-950"
+            onClick={() => setTemplatesOpen(true)}
+            className="inline-flex items-center gap-1 font-bold text-slate-700 hover:text-slate-950"
           >
-            {fullPreview ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-            <span>{fullPreview ? 'بازگشت به دو ستونه' : 'پیش‌نمایش تمام‌صفحه'}</span>
+            <BookOpenCheck className="h-3.5 w-3.5 text-sky-600" />
+            <span>الگوهای آماده رشته‌ای</span>
           </button>
         </div>
+        <button
+          type="button"
+          onClick={() => setFullPreview((v) => !v)}
+          className="hidden lg:inline-flex items-center gap-1 font-bold text-slate-700 hover:text-slate-950"
+        >
+          {fullPreview ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+          <span>{fullPreview ? 'نمای دو ستونه' : 'پیش‌نمایش تمام‌صفحه'}</span>
+        </button>
       </div>
+
+      {showOnboarding && (
+        <div className="no-print flex items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2 text-xs text-sky-950">
+          <span>
+            💡 <strong>راهنمای سریع:</strong> متن خود را در کادر بنویسید، از نوار ابزار فرمول/جدول/نمودار/پانویس اضافه کنید، یا از{' '}
+            <button type="button" onClick={() => setAiOpen(true)} className="font-extrabold underline">
+              دستیار هوش مصنوعی و پرامپت استاندارد ChatGPT
+            </button>{' '}
+            کمک بگیرید؛ پیش‌نمایش آماده چاپ هم‌زمان نمایش داده می‌شود.
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowOnboarding(false)}
+            className="shrink-0 font-bold text-sky-700 hover:underline"
+          >
+            بستن
+          </button>
+        </div>
+      )}
+
+      {exportError && (
+        <div className="no-print rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{exportError}</div>
+      )}
+      {statusNotice && (
+        <div className="no-print flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-900">
+          <span>{statusNotice}</span>
+          <button type="button" onClick={() => setStatusNotice(null)} className="font-bold text-emerald-700 hover:underline">
+            بستن
+          </button>
+        </div>
+      )}
 
       {outlineOpen && (
         <div className="no-print grid gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 sm:grid-cols-2">
@@ -616,18 +719,6 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
         </div>
       )}
 
-      {exportError && (
-        <div className="no-print rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{exportError}</div>
-      )}
-      {statusNotice && (
-        <div className="no-print flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-900">
-          <span>{statusNotice}</span>
-          <button type="button" onClick={() => setStatusNotice(null)} className="font-bold text-emerald-700 hover:underline">
-            بستن
-          </button>
-        </div>
-      )}
-
       {/* Mobile switcher */}
       <div className="no-print flex rounded-xl bg-slate-200/70 p-1 lg:hidden">
         <button
@@ -649,392 +740,402 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Editor Column */}
         {!fullPreview && (
-        <div className={`no-print lg:col-span-6 space-y-3 ${mobileView === 'preview' ? 'hidden lg:block' : ''}`}>
-          {/* Chapters / Appendices Mode & Tabs */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setEditMode('chapters')}
-                  className={`rounded-md px-2.5 py-1 font-bold ${editMode === 'chapters' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}`}
-                >
-                  فصل‌ها ({chapters.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditMode('appendices')}
-                  className={`rounded-md px-2.5 py-1 font-bold ${editMode === 'appendices' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}`}
-                >
-                  پیوست‌ها ({appendices.length})
-                </button>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => docxImportInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-bold text-sky-900 hover:bg-sky-100"
-                  title="وارد کردن فایل Word (.docx) موجود به‌عنوان فصل جدید"
-                >
-                  <FileUp className="h-3.5 w-3.5" />
-                  <span>ورود Word</span>
-                </button>
-                <input
-                  ref={docxImportInputRef}
-                  type="file"
-                  accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  className="hidden"
-                  onChange={handleImportDocx}
-                />
-                <button
-                  type="button"
-                  onClick={() => jsonImportInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                  title="بازیابی فایل پشتیبان .json"
-                >
-                  <span>بازیابی</span>
-                </button>
-                <input
-                  ref={jsonImportInputRef}
-                  type="file"
-                  accept=".json,application/json"
-                  className="hidden"
-                  onChange={handleImportBackupJson}
-                />
-                <button
-                  type="button"
-                  disabled={!currentChapter || !(undoStack[currentChapter.id]?.length)}
-                  onClick={handleUndo}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-                  title="بازگشت آخرین تغییر (Ctrl+Z)"
-                >
-                  <Undo2 className="h-3.5 w-3.5" />
-                  <span>بازگشت</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFindOpen((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <Search className="h-3.5 w-3.5" />
-                  <span>جستجو</span>
-                </button>
-              </div>
-            </div>
+          <div className={`no-print lg:col-span-6 space-y-3 ${mobileView === 'preview' ? 'hidden lg:block' : ''}`}>
+            {/* Chapter / Appendix Navigation Card */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setEditMode('chapters')}
+                    className={`rounded-md px-3 py-1 font-bold ${editMode === 'chapters' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}`}
+                  >
+                    فصل‌ها ({chapters.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditMode('appendices')}
+                    className={`rounded-md px-3 py-1 font-bold ${editMode === 'appendices' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}`}
+                  >
+                    پیوست‌ها ({appendices.length})
+                  </button>
+                </div>
 
-            {findOpen && currentChapter && (
-              <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-50 p-2 text-xs">
-                <input
-                  type="text"
-                  value={findQuery}
-                  onChange={(e) => setFindQuery(e.target.value)}
-                  placeholder="عبارت جستجو..."
-                  className="flex-1 min-w-[110px] rounded-lg border border-slate-300 bg-white px-2.5 py-1"
-                />
-                <input
-                  type="text"
-                  value={replaceQuery}
-                  onChange={(e) => setReplaceQuery(e.target.value)}
-                  placeholder="جایگزینی با..."
-                  className="flex-1 min-w-[110px] rounded-lg border border-slate-300 bg-white px-2.5 py-1"
-                />
-                <button
-                  type="button"
-                  disabled={!findQuery}
-                  onClick={() => {
-                    if (!findQuery) return;
-                    updateChapter(currentChapter.id, {
-                      body: currentChapter.body.split(findQuery).join(replaceQuery),
-                    });
-                  }}
-                  className="rounded-lg bg-slate-900 px-2.5 py-1 font-bold text-white disabled:opacity-40"
-                >
-                  جایگزینی همه
-                </button>
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              {activeList.map((ch, idx) => (
-                <button
-                  key={ch.id}
-                  type="button"
-                  onClick={() => (editMode === 'chapters' ? setActiveChapterId(ch.id) : setActiveAppendixId(ch.id))}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                    currentChapter?.id === ch.id
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  {editMode === 'chapters' ? `فصل ${idx + 1}` : `پیوست ${idx + 1}`}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={addChapter}
-                className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>{editMode === 'chapters' ? 'فصل جدید' : 'پیوست جدید'}</span>
-              </button>
-            </div>
-
-            {currentChapter && (
-              <div className="space-y-2">
                 <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handlePersianFix}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                    title="اصلاح خودکار نیم‌فاصله‌ها و علائم نگارشی فارسی"
+                  >
+                    <Wand2 className="h-3.5 w-3.5 text-teal-700" />
+                    <span>ویراستاری فارسی</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!currentChapter || !(undoStack[currentChapter.id]?.length)}
+                    onClick={handleUndo}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                    title="بازگشت آخرین تغییر (Ctrl+Z)"
+                  >
+                    <Undo2 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFindOpen((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                    title="جستجو و جایگزینی"
+                  >
+                    <Search className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {findOpen && currentChapter && (
+                <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-50 p-2 text-xs">
                   <input
                     type="text"
-                    value={currentChapter.titleFa}
-                    onChange={(e) => updateChapter(currentChapter.id, { titleFa: e.target.value })}
-                    placeholder="عنوان فارسی فصل"
-                    className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold"
+                    value={findQuery}
+                    onChange={(e) => setFindQuery(e.target.value)}
+                    placeholder="عبارت جستجو..."
+                    className="flex-1 min-w-[110px] rounded-lg border border-slate-300 bg-white px-2.5 py-1"
+                  />
+                  <input
+                    type="text"
+                    value={replaceQuery}
+                    onChange={(e) => setReplaceQuery(e.target.value)}
+                    placeholder="جایگزینی با..."
+                    className="flex-1 min-w-[110px] rounded-lg border border-slate-300 bg-white px-2.5 py-1"
                   />
                   <button
                     type="button"
-                    onClick={() => moveChapter(currentChapter.id, -1)}
-                    className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
-                    title="انتقال فصل به قبل"
+                    disabled={!findQuery}
+                    onClick={() => {
+                      if (!findQuery) return;
+                      updateChapter(currentChapter.id, {
+                        body: currentChapter.body.split(findQuery).join(replaceQuery),
+                      });
+                    }}
+                    className="rounded-lg bg-slate-900 px-2.5 py-1 font-bold text-white disabled:opacity-40"
                   >
-                    <ArrowUp className="h-4 w-4" />
+                    جایگزینی همه
                   </button>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {activeList.map((ch, idx) => (
                   <button
+                    key={ch.id}
                     type="button"
-                    onClick={() => moveChapter(currentChapter.id, 1)}
-                    className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
-                    title="انتقال فصل به بعد"
+                    onClick={() => (editMode === 'chapters' ? setActiveChapterId(ch.id) : setActiveAppendixId(ch.id))}
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                      currentChapter?.id === ch.id
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
                   >
-                    <ArrowDown className="h-4 w-4" />
+                    {editMode === 'chapters' ? `فصل ${idx + 1}` : `پیوست ${idx + 1}`}
                   </button>
-                  {activeList.length > 1 && (
+                ))}
+                <button
+                  type="button"
+                  onClick={addChapter}
+                  className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>{editMode === 'chapters' ? 'فصل جدید' : 'پیوست جدید'}</span>
+                </button>
+              </div>
+
+              {currentChapter && (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={currentChapter.titleFa}
+                      onChange={(e) => updateChapter(currentChapter.id, { titleFa: e.target.value })}
+                      placeholder="عنوان فارسی فصل"
+                      className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold"
+                    />
                     <button
                       type="button"
-                      onClick={() => removeChapter(currentChapter.id)}
-                      className="rounded-xl border border-rose-200 p-2 text-rose-600 hover:bg-rose-50"
-                      title="حذف"
+                      onClick={() => moveChapter(currentChapter.id, -1)}
+                      className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
+                      title="انتقال به قبل"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <ArrowUp className="h-4 w-4" />
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => moveChapter(currentChapter.id, 1)}
+                      className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
+                      title="انتقال به بعد"
+                    >
+                      <ArrowDown className="h-4 w-4" />
+                    </button>
+                    {activeList.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeChapter(currentChapter.id)}
+                        className="rounded-xl border border-rose-200 p-2 text-rose-600 hover:bg-rose-50"
+                        title="حذف"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                  {form.mainLanguage === 'en' && (
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={currentChapter.titleEn}
+                      onChange={(e) => updateChapter(currentChapter.id, { titleEn: e.target.value })}
+                      placeholder="Chapter English Title"
+                      className="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold"
+                    />
                   )}
                 </div>
-                {form.mainLanguage === 'en' && (
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={currentChapter.titleEn}
-                    onChange={(e) => updateChapter(currentChapter.id, { titleEn: e.target.value })}
-                    placeholder="Chapter English Title"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold"
-                  />
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Visual Writing Toolbar */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs space-y-3">
-            <div className="flex flex-wrap gap-1.5 border-b border-slate-100 pb-2.5">
-              <button
-                type="button"
-                onClick={() => insertAtCursor('## عنوان بخش جدید', 'block')}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
-              >
-                <BookOpen className="h-3.5 w-3.5" />
-                <span>بخش</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => insertAtCursor('### عنوان زیربخش', 'block')}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
-              >
-                <span>زیربخش</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => wrapSelectionWith('**', '**', 'متن پررنگ')}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-200"
-                title="متن پررنگ (Bold)"
-              >
-                <Bold className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => wrapSelectionWith('*', '*', 'متن مورب')}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
-                title="متن مورب (Italic)"
-              >
-                <Italic className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setFootnoteOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-cyan-50 px-2.5 py-1.5 text-xs font-bold text-cyan-900 hover:bg-cyan-100"
-              >
-                <MessageSquareQuote className="h-3.5 w-3.5" />
-                <span>پانویس</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMathOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2.5 py-1.5 text-xs font-bold text-sky-900 hover:bg-sky-100"
-              >
-                <Sigma className="h-3.5 w-3.5" />
-                <span>فرمول ریاضی</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => wrapSelectionWith('$', '$', 'x^2 + y^2')}
-                className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2 py-1.5 text-xs font-semibold text-sky-900 hover:bg-sky-100"
-                title="فرمول درون‌خطی"
-              >
-                <span>$x$</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => imageInputRef.current?.click()}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
-              >
-                <ImagePlus className="h-3.5 w-3.5" />
-                <span>درج تصویر</span>
-              </button>
-              <input
-                ref={imageInputRef}
-                type="file"
-                accept="image/png,image/jpeg,.png,.jpg,.jpeg"
-                className="hidden"
-                onChange={handleUploadImage}
-              />
-              <button
-                type="button"
-                onClick={() => setChartOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
-              >
-                <BarChart3 className="h-3.5 w-3.5" />
-                <span>ساخت نمودار</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTableOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-violet-50 px-2.5 py-1.5 text-xs font-bold text-violet-900 hover:bg-violet-100"
-              >
-                <Table2 className="h-3.5 w-3.5" />
-                <span>درج جدول</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => insertAtCursor('- مورد اول\n- مورد دوم', 'block')}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
-              >
-                <List className="h-3.5 w-3.5" />
-                <span>لیست</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => insertAtCursor('1. گام اول\n2. گام دوم', 'block')}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
-              >
-                <ListOrdered className="h-3.5 w-3.5" />
-                <span>شماره‌دار</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => insertAtCursor('> متن نقل‌قول علمی', 'block')}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
-              >
-                <Quote className="h-3.5 w-3.5" />
-                <span>نقل‌قول</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => insertAtCursor('```python\ndef solve(x):\n    return x * 2\n```', 'block')}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
-              >
-                <Code2 className="h-3.5 w-3.5" />
-                <span>کد / الگوریتم</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setCiteOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-900 hover:bg-rose-100"
-              >
-                <BookMarked className="h-3.5 w-3.5" />
-                <span>منبع و واژه‌نامه</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setCalloutOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-900 hover:bg-indigo-100"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>قضیه / تعریف</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setCrossRefOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-900 hover:bg-indigo-100"
-              >
-                <Link2 className="h-3.5 w-3.5" />
-                <span>ارجاع متقابل</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMediaOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
-              >
-                <FolderOpen className="h-3.5 w-3.5" />
-                <span>گالری ({form.mediaAssets?.length ?? 0})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setAcademicOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
-              >
-                <Layers className="h-3.5 w-3.5" />
-                <span>شعر / الگوریتم / چندتصویری</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTemplatesOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2.5 py-1.5 text-xs font-bold text-sky-900 hover:bg-sky-100"
-              >
-                <BookOpenCheck className="h-3.5 w-3.5" />
-                <span>الگوهای رشته‌ای</span>
-              </button>
-              <button
-                type="button"
-                onClick={handlePersianFix}
-                className="inline-flex items-center gap-1 rounded-lg bg-teal-50 px-2.5 py-1.5 text-xs font-bold text-teal-900 hover:bg-teal-100"
-                title="اصلاح خودکار نیم‌فاصله‌ها و علائم نگارشی فارسی"
-              >
-                <Wand2 className="h-3.5 w-3.5" />
-                <span>ویراستاری فارسی</span>
-              </button>
+              )}
             </div>
 
-            <textarea
-              ref={textareaRef}
-              rows={20}
-              dir={form.mainLanguage === 'en' ? 'ltr' : 'rtl'}
-              value={currentChapter?.body ?? ''}
-              onChange={(e) => currentChapter && updateChapter(currentChapter.id, { body: e.target.value })}
-              onKeyDown={(e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
-                  e.preventDefault();
-                  wrapSelectionWith('**', '**', 'متن پررنگ');
-                } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
-                  e.preventDefault();
-                  wrapSelectionWith('*', '*', 'متن مورب');
-                } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
-                  if (currentChapter && undoStack[currentChapter.id]?.length) {
+            {/* Grouped Clean Writing Toolbar */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs space-y-3">
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 pb-2.5">
+                {/* Text Structure Group */}
+                <button
+                  type="button"
+                  onClick={() => insertAtCursor('## عنوان بخش جدید', 'block')}
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>بخش</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => insertAtCursor('### عنوان زیربخش', 'block')}
+                  className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
+                >
+                  زیربخش
+                </button>
+                <button
+                  type="button"
+                  onClick={() => wrapSelectionWith('**', '**', 'متن پررنگ')}
+                  className="rounded-lg bg-slate-100 p-1.5 text-slate-800 hover:bg-slate-200"
+                  title="پررنگ (Ctrl+B)"
+                >
+                  <Bold className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => wrapSelectionWith('*', '*', 'متن مورب')}
+                  className="rounded-lg bg-slate-100 p-1.5 text-slate-800 hover:bg-slate-200"
+                  title="مورب (Ctrl+I)"
+                >
+                  <Italic className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => insertAtCursor('- مورد اول\n- مورد دوم', 'block')}
+                  className="rounded-lg bg-slate-100 p-1.5 text-slate-800 hover:bg-slate-200"
+                  title="لیست نقطه‌ای"
+                >
+                  <List className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => insertAtCursor('1. گام اول\n2. گام دوم', 'block')}
+                  className="rounded-lg bg-slate-100 p-1.5 text-slate-800 hover:bg-slate-200"
+                  title="لیست شماره‌دار"
+                >
+                  <ListOrdered className="h-3.5 w-3.5" />
+                </button>
+
+                <span className="mx-0.5 h-5 w-px bg-slate-200" />
+
+                {/* Core Academic Insert Group */}
+                <button
+                  type="button"
+                  onClick={() => setFootnoteOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-200"
+                >
+                  <MessageSquareQuote className="h-3.5 w-3.5 text-cyan-700" />
+                  <span>پانویس</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMathOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-200"
+                >
+                  <Sigma className="h-3.5 w-3.5 text-sky-700" />
+                  <span>فرمول</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => imageInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-200"
+                >
+                  <ImagePlus className="h-3.5 w-3.5 text-emerald-700" />
+                  <span>تصویر</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-200"
+                >
+                  <BarChart3 className="h-3.5 w-3.5 text-amber-700" />
+                  <span>نمودار</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTableOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-200"
+                >
+                  <Table2 className="h-3.5 w-3.5 text-violet-700" />
+                  <span>جدول</span>
+                </button>
+
+                {/* Grouped Advanced Academic Menu */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setMoreMenuOpen((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                  >
+                    <span>ابزارهای تخصصی</span>
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </button>
+                  {moreMenuOpen && (
+                    <div className="absolute left-0 top-full z-30 mt-1.5 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl text-xs space-y-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          setCiteOpen(true);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        <BookMarked className="h-3.5 w-3.5 text-rose-600" />
+                        <span>منبع و واژه‌نامه (@cite / @gls)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          setCrossRefOpen(true);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        <Link2 className="h-3.5 w-3.5 text-indigo-600" />
+                        <span>ارجاع متقابل (شکل، جدول، معادله)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          setCalloutOpen(true);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+                        <span>قضیه / تعریف / لم / مثال</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          setAcademicOpen(true);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        <Layers className="h-3.5 w-3.5 text-amber-600" />
+                        <span>شعر / الگوریتم / چندتصویری / قانون</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          setTemplatesOpen(true);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        <BookOpenCheck className="h-3.5 w-3.5 text-sky-600" />
+                        <span>الگوهای آماده بر اساس رشته</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          setMediaOpen(true);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        <FolderOpen className="h-3.5 w-3.5 text-emerald-600" />
+                        <span>گالری تصاویر ({form.mediaAssets?.length ?? 0})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          insertAtCursor('> متن نقل‌قول علمی', 'block');
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        <Quote className="h-3.5 w-3.5 text-slate-600" />
+                        <span>نقل‌قول علمی</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          insertAtCursor('```python\ndef solve(x):\n    return x * 2\n```', 'block');
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        <Code2 className="h-3.5 w-3.5 text-slate-600" />
+                        <span>کد / شبه‌کد</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          wrapSelectionWith('$', '$', 'x^2 + y^2');
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        <Sigma className="h-3.5 w-3.5 text-slate-600" />
+                        <span>فرمول درون‌خطی ($x$)</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <textarea
+                ref={textareaRef}
+                rows={20}
+                dir={form.mainLanguage === 'en' ? 'ltr' : 'rtl'}
+                value={currentChapter?.body ?? ''}
+                onChange={(e) => currentChapter && updateChapter(currentChapter.id, { body: e.target.value })}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
                     e.preventDefault();
-                    handleUndo();
+                    wrapSelectionWith('**', '**', 'متن پررنگ');
+                  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                    e.preventDefault();
+                    wrapSelectionWith('*', '*', 'متن مورب');
+                  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+                    if (currentChapter && undoStack[currentChapter.id]?.length) {
+                      e.preventDefault();
+                      handleUndo();
+                    }
                   }
-                }
-              }}
-              placeholder="متن خود را اینجا بنویسید یا از دکمه‌های ابزار بالای کادر استفاده کنید..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-sm leading-7 focus:border-slate-900 focus:bg-white focus:outline-none"
-            />
+                }}
+                placeholder="متن خود را اینجا بنویسید یا از نوار ابزار بالای کادر استفاده کنید..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/40 p-4 text-sm leading-8 focus:border-slate-900 focus:bg-white focus:outline-none"
+              />
+            </div>
           </div>
-        </div>
         )}
 
         {/* Live Preview Column (Also Printable Area) */}
@@ -1045,7 +1146,16 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
         </div>
       </div>
 
-      {/* Interactive Modals */}
+      {/* Modals */}
+      <AiAssistantModal
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        form={form}
+        activeChapterTitle={currentChapter?.titleFa || 'فصل'}
+        activeChapterBody={currentChapter?.body || ''}
+        onInsertIntoChapter={(txt) => insertAtCursor(txt, 'block')}
+        onReplaceChapter={(txt) => currentChapter && updateChapter(currentChapter.id, { body: txt })}
+      />
       <MathModal
         open={mathOpen}
         onClose={() => setMathOpen(false)}

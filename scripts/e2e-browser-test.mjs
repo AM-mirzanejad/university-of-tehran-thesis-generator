@@ -293,7 +293,7 @@ try {
 
   // Open MathModal and insert formula
   await cdp.eval(`(() => {
-    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('فرمول ریاضی'));
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'فرمول');
     if (!btn) throw new Error('Missing Math button');
     btn.click();
   })()`);
@@ -307,7 +307,7 @@ try {
 
   // Open ChartModal and insert chart
   await cdp.eval(`(() => {
-    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('ساخت نمودار'));
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'نمودار');
     if (!btn) throw new Error('Missing Chart button');
     btn.click();
   })()`);
@@ -321,7 +321,7 @@ try {
 
   // Open TableModal and insert table
   await cdp.eval(`(() => {
-    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('درج جدول'));
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'جدول');
     if (!btn) throw new Error('Missing Table button');
     btn.click();
   })()`);
@@ -356,13 +356,23 @@ try {
   })()`);
   await new Promise((r) => setTimeout(r, 200));
 
-  // Open CiteGlossaryModal and insert citation
-  await cdp.eval(`(() => {
-    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('منبع و واژه‌نامه'));
-    if (!btn) throw new Error('Missing Cite/Glossary button');
-    btn.click();
-  })()`);
-  await new Promise((r) => setTimeout(r, 200));
+  const openMoreAndClick = async (labelPart) => {
+    await cdp.eval(`(() => {
+      const moreBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('ابزارهای تخصصی'));
+      if (!moreBtn) throw new Error('Missing ابزارهای تخصصی dropdown button');
+      moreBtn.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 150));
+    await cdp.eval(`(() => {
+      const item = [...document.querySelectorAll('button')].find(b => b.innerText.includes(${JSON.stringify(labelPart)}));
+      if (!item) throw new Error('Missing dropdown item: ' + ${JSON.stringify(labelPart)});
+      item.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 200));
+  };
+
+  // Open CiteGlossaryModal via dropdown and insert citation
+  await openMoreAndClick('منبع و واژه‌نامه');
   await cdp.eval(`(() => {
     const refBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('Khalighi87xepersian'));
     if (!refBtn) throw new Error('Missing builtin citation item');
@@ -372,7 +382,7 @@ try {
 
   // Test Pie Chart in ChartModal
   await cdp.eval(`(() => {
-    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('ساخت نمودار'));
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'نمودار');
     btn.click();
   })()`);
   await new Promise((r) => setTimeout(r, 200));
@@ -391,13 +401,8 @@ try {
   })()`);
   await new Promise((r) => setTimeout(r, 300));
 
-  // Open CalloutModal (Theorem / Definition) and insert theorem
-  await cdp.eval(`(() => {
-    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('قضیه / تعریف'));
-    if (!btn) throw new Error('Missing Callout button');
-    btn.click();
-  })()`);
-  await new Promise((r) => setTimeout(r, 200));
+  // Open CalloutModal via dropdown and insert theorem
+  await openMoreAndClick('قضیه / تعریف');
   await cdp.eval(`(() => {
     const ta = [...document.querySelectorAll('textarea')].find(t => t.placeholder.includes('متن کامل را بنویسید'));
     if (!ta) throw new Error('Missing Callout textarea');
@@ -414,13 +419,8 @@ try {
   })()`);
   await new Promise((r) => setTimeout(r, 200));
 
-  // Open CrossRefModal and insert first reference
-  await cdp.eval(`(() => {
-    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('ارجاع متقابل'));
-    if (!btn) throw new Error('Missing CrossRef button');
-    btn.click();
-  })()`);
-  await new Promise((r) => setTimeout(r, 200));
+  // Open CrossRefModal via dropdown and insert first reference
+  await openMoreAndClick('ارجاع متقابل');
   await cdp.eval(`(() => {
     const targetBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('شکل 1-1'));
     if (!targetBtn) throw new Error('Missing CrossRef figure 1-1 item');
@@ -428,13 +428,8 @@ try {
   })()`);
   await new Promise((r) => setTimeout(r, 200));
 
-  // Open AcademicBlocksModal and insert poem
-  await cdp.eval(`(() => {
-    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('شعر / الگوریتم / چندتصویری'));
-    if (!btn) throw new Error('Missing AcademicBlocks button');
-    btn.click();
-  })()`);
-  await new Promise((r) => setTimeout(r, 200));
+  // Open AcademicBlocksModal via dropdown and insert poem
+  await openMoreAndClick('شعر / الگوریتم / چندتصویری');
   await cdp.eval(`(() => {
     const insertBtn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'درج شعر در متن');
     if (!insertBtn) throw new Error('Missing Poem insert button');
@@ -444,7 +439,7 @@ try {
 
   // Open TemplateBankModal and insert first template
   await cdp.eval(`(() => {
-    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('الگوهای رشته‌ای'));
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('الگوهای آماده رشته‌ای'));
     if (!btn) throw new Error('Missing TemplateBank button');
     btn.click();
   })()`);
@@ -463,6 +458,31 @@ try {
     btn.click();
   })()`);
   await new Promise((r) => setTimeout(r, 150));
+
+  // Open AI Assistant Modal & verify Standard ChatGPT Prompt Pack tab
+  await cdp.eval(`(() => {
+    const aiBtn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'دستیار هوش مصنوعی');
+    if (!aiBtn) throw new Error('Missing AI Assistant button');
+    aiBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  await cdp.eval(`(() => {
+    const stdTab = [...document.querySelectorAll('button')].find(b => b.innerText.includes('پرامپت و فایل استاندارد ChatGPT'));
+    if (!stdTab) throw new Error('Missing Standard AI Prompt tab');
+    stdTab.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const aiPackText = await cdp.eval(`(() => {
+    const ta = [...document.querySelectorAll('textarea')].find(t => t.readOnly);
+    return ta ? ta.value : '';
+  })()`);
+  assert.ok(aiPackText.includes('قواعد نشانه‌گذاری سامانه تهران تز'), 'Standard AI Prompt Pack should render full formatting spec');
+  await cdp.eval(`(() => {
+    const closeBtn = document.querySelector('button[aria-label="بستن"]');
+    if (!closeBtn) throw new Error('Missing AI modal close button');
+    closeBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
 
   // Toggle Outline & Quality Checklist
   await cdp.eval(`(() => {
@@ -503,7 +523,7 @@ try {
       hasPoem: text.includes('توانا بود هر که دانا بود'),
       hasTemplate: text.includes('بیان مسئله و انگیزهٔ پژوهش'),
       hasQaChecklist: text.includes('چک‌لیست کیفیت پیش از تحویل'),
-      hasWordCount: text.includes('تعداد کل واژه‌ها:'),
+      hasWordCount: text.includes('واژه •'),
       hasChapter6: text.includes('فصل 6'),
     };
   })()`);
@@ -523,7 +543,7 @@ try {
 
   // Return to Step 6 and go to Step 7 Getting Started
   await cdp.eval(`(() => {
-    const backBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('بازگشت به مشخصات'));
+    const backBtn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'بازگشت');
     if (!backBtn) throw new Error('Missing back to wizard button');
     backBtn.click();
   })()`);
