@@ -576,6 +576,8 @@ export async function createThesisDocxBytes(
             spacingAfter: 120,
           }),
         );
+      } else if (block.type === 'pagebreak') {
+        children.push(new Paragraph({ children: [new PageBreak()] }));
       } else if (block.type === 'figure') {
         figNum += 1;
         const asset = mediaById.get(block.mediaId);

@@ -114,15 +114,24 @@ try {
   await cdp.send('Page.navigate', { url: 'http://127.0.0.1:4173/' });
   await new Promise((r) => setTimeout(r, 1200));
 
-  // Step 1: Welcome
+  // Step 1: Verify first-visit TutorialModal auto-opens, close it, then verify Welcome
   const dir = await cdp.eval('document.documentElement.dir');
   assert.equal(dir, 'rtl', 'Expected dir="rtl" by default');
+  const tutorialBody = await cdp.eval('document.body.innerText');
+  assert.ok(tutorialBody.includes('راهنمای سریع استفاده از سامانهٔ تهران تز'), 'First visit should open TutorialModal');
+  await cdp.eval(`(() => {
+    const closeTut = document.querySelector('button[aria-label="بستن آموزش"]');
+    if (closeTut) closeTut.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+
   const body1 = await cdp.eval('document.body.innerText');
   assert.ok(body1.includes('Tehran Thesis'), 'Welcome should show Tehran Thesis');
   assert.ok(body1.includes('سامانه ساخت قالب پایان‌نامه دانشگاه تهران'), 'Welcome should show Persian subtitle');
   assert.ok(body1.includes('شروع ساخت پایان‌نامه'), 'Welcome should show start button');
+  assert.ok(body1.includes('بارگذاری فایل Word (.docx)'), 'Welcome should surface Word import');
   await cdp.screenshot('01-welcome-desktop.png');
-  console.log('Step 1 Welcome verified.');
+  console.log('Step 1 Welcome & Onboarding Tutorial verified.');
 
   // Click start
   await cdp.eval(`(() => {
@@ -569,13 +578,13 @@ try {
 
   // Test Direct Inline Editing inside Live Preview
   await cdp.eval(`(() => {
-    const p = document.querySelector('.print-document-root section p.cursor-text');
+    const p = document.querySelector('.print-document-root section p.leading-8.cursor-text');
     if (!p) throw new Error('Missing editable paragraph in Live Preview');
     p.click();
   })()`);
   await new Promise((r) => setTimeout(r, 150));
   await cdp.eval(`(() => {
-    const centerBtn = document.querySelector('.print-document-root button[title="وسط"]');
+    const centerBtn = document.querySelector('.print-document-root button[title="وسط‌چین"]');
     if (!centerBtn) throw new Error('Missing center align button in Live Preview inline editor');
     centerBtn.click();
     const ta = document.querySelector('.print-document-root textarea');
@@ -592,7 +601,57 @@ try {
   assert.ok(previewEdited, 'Direct inline edit in Live Preview should sync back to chapter');
   console.log('Direct Inline Editing in Live Preview verified.');
 
-  // Verify Immediate PDF Print Output via Chrome CDP Page.printToPDF (tests @media print layout & pagination)
+  // Verify A4 Page Guides & Pagebreak button
+  await cdp.eval(`(() => {
+    const pbBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('صفحه‌شکن'));
+    if (!pbBtn) throw new Error('Missing صفحه‌شکن button');
+    pbBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  const a4Check = await cdp.eval(`(() => {
+    const txt = document.querySelector('.print-document-root').innerText;
+    return {
+      hasPageEstimate: txt.includes('صفحه A4'),
+      hasPageBreakMarker: txt.includes('شکست صفحه A4'),
+    };
+  })()`);
+  assert.ok(a4Check.hasPageEstimate && a4Check.hasPageBreakMarker, 'A4 Page Guides and manual pagebreak must render in Preview');
+  console.log('A4 Page Guides and Pagebreak UI verified.');
+
+  // Verify inline table editing in Live Preview
+  await cdp.eval(`(() => {
+    const tblWrap = [...document.querySelectorAll('.print-document-root div.cursor-pointer')].find(d => d.querySelector('table'));
+    if (!tblWrap) throw new Error('Missing editable table in Live Preview');
+    tblWrap.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  await cdp.eval(`(() => {
+    const cellInputs = document.querySelectorAll('.print-document-root table input[type="text"]');
+    if (!cellInputs.length) throw new Error('Missing inline table cell inputs in Live Preview');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    setter.call(cellInputs[cellInputs.length - 1], '۹۹.۹');
+    cellInputs[cellInputs.length - 1].dispatchEvent(new Event('input', { bubbles: true }));
+    const saveBtn = [...document.querySelectorAll('.print-document-root button')].find(b => b.innerText.includes('ذخیره تغییرات'));
+    saveBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  const tblUpdated = await cdp.eval(`document.querySelector('.print-document-root').innerText.includes('۹۹.۹')`);
+  assert.ok(tblUpdated, 'Inline table cell edit in Live Preview should save');
+  console.log('Inline Table Editing in Live Preview verified.');
+
+  // Verify Immediate PDF button calls window.print() synchronously AND Page.printToPDF produces multi-page PDF
+  const printBtnTriggered = await cdp.eval(`(() => {
+    let called = false;
+    const orig = window.print;
+    window.print = () => { called = true; };
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('PDF فوری'));
+    if (!btn) throw new Error('Missing PDF فوری button');
+    btn.click();
+    window.print = orig;
+    return called;
+  })()`);
+  assert.ok(printBtnTriggered, 'Clicking PDF فوری must invoke window.print() synchronously');
+
   const printPdfRes = await cdp.send('Page.printToPDF', {
     printBackground: true,
     preferCSSPageSize: true,

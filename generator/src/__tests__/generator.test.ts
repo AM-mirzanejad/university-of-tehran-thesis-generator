@@ -516,10 +516,13 @@ describe('Online Studio chapter parser & Word (.docx) builder', () => {
       ':::align left rtl',
       'متن چپ‌چین فارسی',
       ':::',
+      '',
+      ':::pagebreak',
     ].join('\n');
 
     const blocks = parseChapterBody(md);
-    expect(blocks).toHaveLength(4);
+    expect(blocks).toHaveLength(5);
+    expect(blocks[4]).toEqual({ type: 'pagebreak' });
     expect(blocks[1]).toEqual({ type: 'paragraph', text: 'متن وسط‌چین نمونه', align: 'center' });
     expect(blocks[2]).toEqual({
       type: 'paragraph',

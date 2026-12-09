@@ -33,6 +33,7 @@ import {
   Printer,
   Quote,
   Search,
+  SeparatorHorizontal,
   Sigma,
   Sparkles,
   Table2,
@@ -79,9 +80,17 @@ interface ThesisStudioProps {
   form: ThesisFormInput;
   onChange: <K extends keyof ThesisFormInput>(key: K, value: ThesisFormInput[K]) => void;
   onBackToWizard: () => void;
+  initialImportAction?: 'docx' | 'pdf' | null;
+  onClearInitialImport?: () => void;
 }
 
-export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioProps) {
+export function ThesisStudio({
+  form,
+  onChange,
+  onBackToWizard,
+  initialImportAction,
+  onClearInitialImport,
+}: ThesisStudioProps) {
   const chapters = useMemo(() => resolveChapterDrafts(form), [form]);
   const appendices = useMemo(
     () =>
@@ -110,6 +119,17 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
   const [academicOpen, setAcademicOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [pdfImportOpen, setPdfImportOpen] = useState(false);
+  const [docxPromptBanner, setDocxPromptBanner] = useState(false);
+
+  useEffect(() => {
+    if (initialImportAction === 'pdf') {
+      setPdfImportOpen(true);
+      onClearInitialImport?.();
+    } else if (initialImportAction === 'docx') {
+      setDocxPromptBanner(true);
+      onClearInitialImport?.();
+    }
+  }, [initialImportAction, onClearInitialImport]);
 
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
@@ -351,19 +371,34 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setDocxPromptBanner(false);
     try {
       const imported = await importDocxFileToStudio(file);
-      const nextCh: ThesisChapterDraft = {
-        id: `chapter_${Date.now().toString(36)}`,
-        titleFa: imported.suggestedTitleFa,
-        titleEn: imported.suggestedTitleFa,
-        body: imported.body || '## بخش واردشده\nمتن سند ورد اینجا قرار گرفت.',
-      };
-      onChange('chapterDrafts', [...chapters, nextCh]);
-      setEditMode('chapters');
-      setActiveChapterId(nextCh.id);
+      if (imported.mediaAssets.length > 0) {
+        onChange('mediaAssets', [...(form.mediaAssets ?? []), ...imported.mediaAssets]);
+      }
+      if (imported.suggestedAbstractFa && !form.abstractFa.trim()) {
+        onChange('abstractFa', imported.suggestedAbstractFa);
+      }
+
+      if (imported.chapters.length > 1) {
+        onChange('chapterDrafts', [...chapters, ...imported.chapters]);
+        setEditMode('chapters');
+        setActiveChapterId(imported.chapters[0].id);
+      } else {
+        const single = imported.chapters[0] ?? {
+          id: `chapter_${Date.now().toString(36)}`,
+          titleFa: imported.suggestedTitleFa,
+          titleEn: imported.suggestedTitleFa,
+          body: imported.body || '## بخش واردشده\nمتن سند ورد اینجا قرار گرفت.',
+        };
+        onChange('chapterDrafts', [...chapters, single]);
+        setEditMode('chapters');
+        setActiveChapterId(single.id);
+      }
+
       setStatusNotice(
-        `فایل Word با موفقیت وارد شد (${imported.stats.headings} تیتر، ${imported.stats.paragraphs} پاراگراف، ${imported.stats.tables} جدول).`,
+        `فایل Word با موفقیت وارد شد (${imported.stats.chapters} فصل، ${imported.stats.headings} تیتر، ${imported.stats.paragraphs} پاراگراف، ${imported.stats.tables} جدول، ${imported.stats.images} تصویر، ${imported.stats.footnotes} پانویس).`,
       );
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'خطا در خواندن فایل Word');
@@ -504,22 +539,16 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
           <button
             type="button"
             onClick={() => {
-              if (mobileView === 'edit') setMobileView('preview');
               const prevTitle = document.title;
               if (form.titleFa.trim()) {
                 document.title = form.titleFa.trim();
               }
-              requestAnimationFrame(() => {
-                setTimeout(() => {
-                  try {
-                    window.print();
-                  } finally {
-                    setTimeout(() => {
-                      document.title = prevTitle;
-                    }, 500);
-                  }
-                }, 60);
-              });
+              const restoreTitle = () => {
+                document.title = prevTitle;
+              };
+              window.addEventListener('afterprint', restoreTitle, { once: true });
+              window.print();
+              setTimeout(restoreTitle, 1500);
             }}
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700"
           >
@@ -600,10 +629,11 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
 
       {/* Quick Secondary Strip */}
       <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2 text-xs text-slate-600">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => setOutlineOpen((v) => !v)}
+            title="مشاهده درخت ساختار فصول و بررسی چک‌لیست کیفیت پیش از تحویل"
             className="font-bold text-emerald-700 hover:underline"
           >
             {outlineOpen ? 'بستن ساختار و چک کیفیت' : 'ساختار و چک کیفیت'}
@@ -612,29 +642,76 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
           <button
             type="button"
             onClick={() => setFrontmatterOpen((v) => !v)}
+            title="ویرایش سریع چکیده فارسی/انگلیسی، تقدیم و قدردانی"
             className="font-bold text-sky-700 hover:underline"
           >
-            {frontmatterOpen ? 'بستن چکیده و صفحات آغازین' : 'ویرایش سریع چکیده، تقدیم و قدردانی'}
+            {frontmatterOpen ? 'بستن چکیده و صفحات آغازین' : 'چکیده و صفحات آغازین'}
           </button>
           <span className="text-slate-300">|</span>
           <button
             type="button"
             onClick={() => setTemplatesOpen(true)}
+            title="درج ساختار کامل فصول و جداول تخصصی متناسب با رشته تحصیلی"
             className="inline-flex items-center gap-1 font-bold text-slate-700 hover:text-slate-950"
           >
             <BookOpenCheck className="h-3.5 w-3.5 text-sky-600" />
             <span>الگوهای آماده رشته‌ای</span>
           </button>
+          <span className="text-slate-300">|</span>
+          <button
+            type="button"
+            onClick={() => docxImportInputRef.current?.click()}
+            title="بارگذاری فایل Word (.docx) پایان‌نامه موجود برای ویرایش فصول، جداول و تصاویر"
+            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-bold text-emerald-800 hover:bg-emerald-100"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>بارگذاری Word (.docx)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPdfImportOpen(true)}
+            title="استخراج فصول، متن، جدول و نمودار از فایل PDF پایان‌نامه"
+            className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 font-bold text-amber-900 hover:bg-amber-100"
+          >
+            <FileUp className="h-3.5 w-3.5" />
+            <span>استخراج از PDF</span>
+          </button>
         </div>
         <button
           type="button"
           onClick={() => setFullPreview((v) => !v)}
+          title="بزرگ‌نمایی پیش‌نمایش سند A4 در تمام عرض صفحه"
           className="hidden lg:inline-flex items-center gap-1 font-bold text-slate-700 hover:text-slate-950"
         >
           {fullPreview ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           <span>{fullPreview ? 'نمای دو ستونه' : 'پیش‌نمایش تمام‌صفحه'}</span>
         </button>
       </div>
+
+      {docxPromptBanner && (
+        <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-950">
+          <span>
+            <strong>بارگذاری پایان‌نامه Word (.docx):</strong> فایل ورد خود را انتخاب کنید تا فصل‌ها، جداول، پانویس‌ها و تصاویر آن مستقیماً وارد ویرایشگر شوند.
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => docxImportInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-1.5 font-bold text-white hover:bg-emerald-800"
+            >
+              <FileUp className="h-3.5 w-3.5" />
+              <span>انتخاب فایل Word (.docx)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDocxPromptBanner(false)}
+              className="font-bold text-emerald-800 hover:underline"
+            >
+              بستن
+            </button>
+          </div>
+        </div>
+      )}
 
       {showOnboarding && (
         <div className="no-print flex items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2 text-xs text-sky-950">
@@ -1028,6 +1105,15 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
                 >
                   LTR
                 </button>
+                <button
+                  type="button"
+                  onClick={() => insertAtCursor(':::pagebreak', 'block')}
+                  className="inline-flex items-center gap-1 rounded-lg bg-amber-50 border border-amber-200 px-2 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+                  title="درج شکست صفحه A4 (شروع جدول یا شکل از صفحه جدید)"
+                >
+                  <SeparatorHorizontal className="h-3.5 w-3.5" />
+                  <span>صفحه‌شکن</span>
+                </button>
 
                 <span className="mx-0.5 h-5 w-px bg-slate-200" />
 
@@ -1321,6 +1407,9 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
             open={pdfImportOpen}
             onClose={() => setPdfImportOpen(false)}
             onInsertIntoCurrent={(txt) => insertAtCursor(txt, 'block')}
+            onAddMediaAssets={(assets) =>
+              onChange('mediaAssets', [...(form.mediaAssets ?? []), ...assets])
+            }
             onCreateChapters={(newChs) => {
               onChange('chapterDrafts', [...chapters, ...newChs]);
               if (newChs[0]) {

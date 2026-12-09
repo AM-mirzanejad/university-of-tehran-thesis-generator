@@ -1,15 +1,16 @@
-import { ArrowLeft, ArrowRight, FileCheck2, FolderArchive, PenTool, Sparkles, Upload } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FileCheck2, FileText, FileUp, FolderArchive, HelpCircle, PenTool, Sparkles, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { UiLanguage } from '../hooks/useThesisWizard';
 
 interface WelcomeStepProps {
   uiLang: UiLanguage;
   onStart: () => void;
-  onOpenStudio: () => void;
+  onOpenStudio: (initialAction?: 'docx' | 'pdf') => void;
   onImportJson: (jsonText: string) => void;
+  onOpenTutorial?: () => void;
 }
 
-export function WelcomeStep({ uiLang, onStart, onOpenStudio, onImportJson }: WelcomeStepProps) {
+export function WelcomeStep({ uiLang, onStart, onOpenStudio, onImportJson, onOpenTutorial }: WelcomeStepProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importError, setImportError] = useState<string | null>(null);
 
@@ -55,6 +56,7 @@ export function WelcomeStep({ uiLang, onStart, onOpenStudio, onImportJson }: Wel
           <button
             type="button"
             onClick={onStart}
+            title="شروع مسیر گام‌به‌گام تنظیم مشخصات جلد، دانشکده، اساتید و دریافت قالب"
             className="inline-flex items-center gap-2.5 rounded-xl bg-sky-400 px-6 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-200 sm:text-base"
           >
             <span>{uiLang === 'fa' ? 'شروع ساخت پایان‌نامه' : 'Start Building Thesis'}</span>
@@ -63,7 +65,8 @@ export function WelcomeStep({ uiLang, onStart, onOpenStudio, onImportJson }: Wel
 
           <button
             type="button"
-            onClick={onOpenStudio}
+            onClick={() => onOpenStudio()}
+            title="ورود مستقیم به ویرایشگر آنلاین، فرمول‌ساز، نمودار و پیش‌نمایش زنده A4"
             className="inline-flex items-center gap-2 rounded-xl border border-sky-300/40 bg-sky-500/20 px-4 py-3.5 text-sm font-bold text-sky-100 transition hover:bg-sky-500/30"
           >
             <PenTool className="h-4 w-4" />
@@ -72,12 +75,44 @@ export function WelcomeStep({ uiLang, onStart, onOpenStudio, onImportJson }: Wel
 
           <button
             type="button"
+            onClick={() => onOpenStudio('docx')}
+            title="بارگذاری فایل Word (.docx) پایان‌نامه موجود برای اصلاح و خروجی مجدد"
+            className="inline-flex items-center gap-2 rounded-xl border border-emerald-300/40 bg-emerald-500/20 px-4 py-3.5 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/30"
+          >
+            <FileText className="h-4 w-4" />
+            <span>{uiLang === 'fa' ? 'بارگذاری فایل Word (.docx)' : 'Import Word (.docx)'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenStudio('pdf')}
+            title="استخراج متن، جدول، تصویر و نمودار از PDF پایان‌نامه برای ویرایش"
+            className="inline-flex items-center gap-2 rounded-xl border border-amber-300/40 bg-amber-500/20 px-4 py-3.5 text-sm font-bold text-amber-100 transition hover:bg-amber-500/30"
+          >
+            <FileUp className="h-4 w-4" />
+            <span>{uiLang === 'fa' ? 'بارگذاری فایل PDF' : 'Import PDF'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => fileInputRef.current?.click()}
+            title="بازیابی فایل تنظیمات ذخیره‌شده (.json) از جلسات قبلی"
             className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-white/20"
           >
             <Upload className="h-4 w-4" />
-            <span>{uiLang === 'fa' ? 'بازیابی تنظیمات ذخیره‌شده (JSON)' : 'Load Saved Config (JSON)'}</span>
+            <span>{uiLang === 'fa' ? 'بازیابی تنظیمات (JSON)' : 'Load Config (JSON)'}</span>
           </button>
+          {onOpenTutorial && (
+            <button
+              type="button"
+              onClick={onOpenTutorial}
+              title="مشاهده راهنمای سریع استفاده از تمام امکانات سامانه"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/5 px-3.5 py-3.5 text-xs font-semibold text-sky-100 transition hover:bg-white/15"
+            >
+              <HelpCircle className="h-4 w-4" />
+              <span>{uiLang === 'fa' ? 'آموزش کار با سامانه' : 'Quick Guide'}</span>
+            </button>
+          )}
           <input ref={fileInputRef} type="file" accept=".json,application/json" className="hidden" onChange={handleFileChange} />
         </div>
 

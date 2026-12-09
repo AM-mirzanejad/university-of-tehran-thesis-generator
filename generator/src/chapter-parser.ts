@@ -29,6 +29,7 @@ export type ChapterBlock =
   | { type: 'list'; items: string[] }
   | { type: 'orderedList'; items: string[] }
   | { type: 'code'; lang: string; code: string }
+  | { type: 'pagebreak' }
   | { type: 'paragraph'; text: string; align?: BlockAlign; dir?: BlockDir };
 
 export type InlineToken =
@@ -192,6 +193,13 @@ export function parseChapterBody(body: string): ChapterBlock[] {
       continue;
     }
 
+    // Manual page break: :::pagebreak or ---
+    if (trimmed === ':::pagebreak' || trimmed === '---') {
+      blocks.push({ type: 'pagebreak' });
+      i += 1;
+      continue;
+    }
+
     // Aligned or directional paragraph block: :::align left|center|right|justify [rtl|ltr] or :::ltr
     const alignMatch = trimmed.match(/^:::(?:align\s+(right|center|left|justify)(?:\s+(rtl|ltr))?|(ltr))$/);
     if (alignMatch) {
@@ -277,6 +285,7 @@ export function parseChapterBody(body: string): ChapterBlock[] {
         next.startsWith('[[table:') ||
         next.startsWith(':::') ||
         next.startsWith('![') ||
+        next === '---' ||
         next.startsWith('> ') ||
         next.startsWith('- ') ||
         next.startsWith('* ') ||
@@ -461,7 +470,7 @@ export function countChapterWords(body: string): number {
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/!\[.*?\]\(media:[^)]+\)/g, ' ')
     .replace(/\[\[\/?table(?::[^\]]*)?\]\]/g, ' ')
-    .replace(/:::(?:theorem|definition|lemma|example|remark|align|ltr)?[^\n]*/g, ' ')
+    .replace(/:::(?:theorem|definition|lemma|example|remark|align|ltr|pagebreak)?[^\n]*/g, ' ')
     .replace(/@(?:cite|gls|ref)\[[^\]]+\]/g, ' ')
     .replace(/@fn\[([^\]]+)\]/g, ' $1 ')
     .replace(/[#>*_`|\-]/g, ' ');
@@ -606,6 +615,8 @@ export function renderChapterDraftToLatex(
       out.push(`\t\\end{tabular}`, `\\end{table}`, '');
     } else if (block.type === 'code') {
       out.push(`\\begin{lstlisting}[language=${block.lang}]`, block.code, `\\end{lstlisting}`, '');
+    } else if (block.type === 'pagebreak') {
+      out.push(`\\clearpage`, '');
     }
   }
 
@@ -675,6 +686,8 @@ export function serializeChapterBlocks(blocks: ChapterBlock[]): string {
           return block.items.map((item, idx) => `${idx + 1}. ${item}`).join('\n');
         case 'code':
           return `\`\`\`${block.lang}\n${block.code}\n\`\`\``;
+        case 'pagebreak':
+          return ':::pagebreak';
         case 'paragraph':
           if (block.dir === 'ltr' && (!block.align || block.align === 'left')) {
             return `:::ltr\n${block.text}\n:::`;

@@ -1,6 +1,6 @@
 import { CheckSquare, FileText, FileUp, Loader2, Square, X } from 'lucide-react';
 import { useState } from 'react';
-import { persianTypographyFix, type ThesisChapterDraft } from '@generator/index';
+import { persianTypographyFix, type ThesisChapterDraft, type ThesisMediaAsset } from '@generator/index';
 import {
   detectSectionsFromPages,
   extractPdfPages,
@@ -13,6 +13,7 @@ interface PdfImportModalProps {
   onClose: () => void;
   onInsertIntoCurrent: (text: string) => void;
   onCreateChapters: (chapters: ThesisChapterDraft[]) => void;
+  onAddMediaAssets?: (assets: ThesisMediaAsset[]) => void;
 }
 
 export function PdfImportModal({
@@ -20,6 +21,7 @@ export function PdfImportModal({
   onClose,
   onInsertIntoCurrent,
   onCreateChapters,
+  onAddMediaAssets,
 }: PdfImportModalProps) {
   const [file, setFile] = useState<File | null>(null);
   const [totalPages, setTotalPages] = useState<number>(0);
@@ -27,6 +29,7 @@ export function PdfImportModal({
   const [endPage, setEndPage] = useState<number>(1);
   const [autoFixPersian, setAutoFixPersian] = useState<boolean>(true);
   const [joinParagraphLines, setJoinParagraphLines] = useState<boolean>(true);
+  const [extractMediaAndTables, setExtractMediaAndTables] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(false);
   const [progress, setProgress] = useState<{ current: number; total: number }>({ current: 0, total: 0 });
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +71,7 @@ export function PdfImportModal({
         (current, total) => {
           setProgress({ current, total });
         },
-        { joinParagraphLines, cleanPersianArtifacts: autoFixPersian },
+        { joinParagraphLines, cleanPersianArtifacts: autoFixPersian, extractMediaAndTables },
       );
       const detected = detectSectionsFromPages(pages).map((sec) => ({
         ...sec,
@@ -172,6 +175,15 @@ export function PdfImportModal({
                   />
                   <span>اصلاح نیم‌فاصله و حروف PDF فارسی</span>
                 </label>
+                <label className="inline-flex items-center gap-1.5 text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={extractMediaAndTables}
+                    onChange={(e) => setExtractMediaAndTables(e.target.checked)}
+                    className="rounded"
+                  />
+                  <span>استخراج تصویر، نمودار و جدول‌ها</span>
+                </label>
                 <button
                   type="button"
                   disabled={loading}
@@ -237,6 +249,8 @@ export function PdfImportModal({
                           <span className="block truncate font-bold text-slate-900">{sec.title}</span>
                           <span className="block text-[10px] text-slate-500">
                             صفحه {sec.startPage} تا {sec.endPage} • {sec.wordCount} واژه
+                            {sec.mediaAssets.length > 0 ? ` • ${sec.mediaAssets.length} تصویر/نمودار` : ''}
+                            {sec.tableCount > 0 ? ` • ${sec.tableCount} جدول` : ''}
                           </span>
                         </button>
                       </div>
@@ -259,6 +273,8 @@ export function PdfImportModal({
                   type="button"
                   disabled={selectedSections.length === 0}
                   onClick={() => {
+                    const mediaToAdd = selectedSections.flatMap((s) => s.mediaAssets);
+                    if (mediaToAdd.length > 0) onAddMediaAssets?.(mediaToAdd);
                     const combined = selectedSections
                       .map((s) => `## ${s.title}\n\n${s.body}`)
                       .join('\n\n');
@@ -273,6 +289,8 @@ export function PdfImportModal({
                   type="button"
                   disabled={selectedSections.length === 0}
                   onClick={() => {
+                    const mediaToAdd = selectedSections.flatMap((s) => s.mediaAssets);
+                    if (mediaToAdd.length > 0) onAddMediaAssets?.(mediaToAdd);
                     const newChapters: ThesisChapterDraft[] = selectedSections.map((s, idx) => ({
                       id: `pdf_${Date.now().toString(36)}_${idx}`,
                       titleFa: s.title,

@@ -6,12 +6,17 @@ import {
   AlignRight,
   ArrowDown,
   ArrowUp,
+  Bold,
   Check,
+  Copy,
+  Italic,
   Plus,
+  SeparatorHorizontal,
+  Sigma,
   Trash2,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   extractCrossReferenceTargets,
   extractDocumentOutline,
@@ -46,10 +51,19 @@ type EditingTarget =
       text: string;
       align?: BlockAlign;
       dir?: BlockDir;
+      tableCaption?: string;
+      tableRows?: string[][];
     }
   | {
       kind: 'meta';
-      field: 'titleFa' | 'abstractFa' | 'acknowledgementFa' | 'dedicationFa';
+      field:
+        | 'titleFa'
+        | 'abstractFa'
+        | 'abstractEn'
+        | 'acknowledgementFa'
+        | 'dedicationFa'
+        | 'firstSupervisorFa'
+        | 'defenseDateFa';
       value: string;
     };
 
@@ -104,6 +118,72 @@ function renderInlineText(
     .join('');
 }
 
+const A4_PAGE_CONTENT_HEIGHT_PX = 940;
+
+function A4ChapterSection({
+  dir,
+  showGuides,
+  label,
+  children,
+}: {
+  dir: 'ltr' | 'rtl';
+  showGuides: boolean;
+  label: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const [height, setHeight] = useState(0);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setHeight(el.scrollHeight);
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(measure);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+  }, [children]);
+
+  const pageCount = Math.max(1, Math.ceil(height / A4_PAGE_CONTENT_HEIGHT_PX));
+  const markers: number[] = [];
+  if (showGuides && height > A4_PAGE_CONTENT_HEIGHT_PX + 60) {
+    for (let p = 1; p * A4_PAGE_CONTENT_HEIGHT_PX < height - 40; p++) {
+      markers.push(p);
+    }
+  }
+
+  return (
+    <section
+      ref={ref}
+      dir={dir}
+      className="print-page-break relative rounded-2xl border border-slate-200 bg-white p-8 shadow-xs space-y-4"
+    >
+      {showGuides && (
+        <div className="no-print mb-2 flex items-center justify-between text-[10px] font-bold text-slate-400">
+          <span>شروع صفحه جدید A4 — {label}</span>
+          <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-600">
+            تخمین طول: {pageCount} صفحه A4
+          </span>
+        </div>
+      )}
+      {markers.map((p) => (
+        <div
+          key={p}
+          style={{ top: `${p * A4_PAGE_CONTENT_HEIGHT_PX}px` }}
+          className="no-print pointer-events-none absolute inset-x-0 z-10 flex items-center border-t-2 border-dashed border-amber-400/90"
+        >
+          <span className="mx-auto -translate-y-1/2 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-800 shadow-xs">
+            پایان صفحه A4 شماره {p} — ادامه در صفحه بعد
+          </span>
+        </div>
+      ))}
+      {children}
+    </section>
+  );
+}
+
 export function ThesisDocumentView({
   form,
   fontLoaded,
@@ -112,6 +192,7 @@ export function ThesisDocumentView({
   onUpdateFormField,
 }: ThesisDocumentViewProps) {
   const [editing, setEditing] = useState<EditingTarget | null>(null);
+  const [showA4Guides, setShowA4Guides] = useState(true);
   const degree = getDegreeProfile(form.degree);
   const faculty = form.facultyId === 'custom' ? null : getFacultyProfile(form.facultyId);
   const facultyFa = (form.customFacultyFa || faculty?.displayNameFa || 'دانشکده مربوطه').trim();
@@ -143,26 +224,69 @@ export function ThesisDocumentView({
     chapterId: string,
     blocks: ChapterBlock[],
     blockIndex: number,
-    text: string,
-    align?: BlockAlign,
-    dir?: BlockDir,
+    target: Extract<EditingTarget, { kind: 'block' }>,
   ) => {
     if (!onUpdateChapterBody) return;
     const next = blocks.map((b, idx) => {
       if (idx !== blockIndex) return b;
       if (b.type === 'paragraph') {
-        return { ...b, text: text.trim(), align, dir };
+        return { ...b, text: target.text.trim(), align: target.align, dir: target.dir };
       }
       if (b.type === 'heading2' || b.type === 'heading3' || b.type === 'quote') {
-        return { ...b, text: text.trim() };
+        return { ...b, text: target.text.trim() };
       }
       if (b.type === 'callout' || b.type === 'source') {
-        return { ...b, body: text.trim() };
+        return { ...b, body: target.text.trim() };
+      }
+      if (b.type === 'math') {
+        return { ...b, tex: target.text.trim() };
+      }
+      if (b.type === 'code') {
+        return { ...b, code: target.text };
+      }
+      if (b.type === 'list' || b.type === 'orderedList') {
+        const items = target.text
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean);
+        return { ...b, items: items.length > 0 ? items : b.items };
+      }
+      if (b.type === 'table' && target.tableRows) {
+        return {
+          ...b,
+          caption: (target.tableCaption ?? b.caption).trim() || b.caption,
+          rows: target.tableRows,
+        };
       }
       return b;
     });
     onUpdateChapterBody(chapterId, serializeChapterBlocks(next));
     setEditing(null);
+  };
+
+  const duplicateBlock = (chapterId: string, blocks: ChapterBlock[], blockIndex: number) => {
+    if (!onUpdateChapterBody) return;
+    const copy = [...blocks];
+    copy.splice(blockIndex + 1, 0, blocks[blockIndex]);
+    onUpdateChapterBody(chapterId, serializeChapterBlocks(copy));
+    setEditing(null);
+  };
+
+  const insertBlockBelow = (chapterId: string, blocks: ChapterBlock[], blockIndex: number, newBlk: ChapterBlock) => {
+    if (!onUpdateChapterBody) return;
+    const copy = [...blocks];
+    copy.splice(blockIndex + 1, 0, newBlk);
+    onUpdateChapterBody(chapterId, serializeChapterBlocks(copy));
+    if (newBlk.type === 'paragraph' || newBlk.type === 'heading2') {
+      setEditing({
+        kind: 'block',
+        chapterId,
+        blockIndex: blockIndex + 1,
+        text: newBlk.text,
+      });
+    } else {
+      setEditing(null);
+    }
   };
 
   const moveBlock = (chapterId: string, blocks: ChapterBlock[], blockIndex: number, delta: -1 | 1) => {
@@ -203,10 +327,19 @@ export function ThesisDocumentView({
       style={{ fontFamily: docFont }}
     >
       {editable && (
-        <div className="no-print flex items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs text-sky-900">
+        <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs text-sky-900">
           <span>
-            <strong>ویرایش مستقیم در پیش‌نمایش فعال است:</strong> روی عنوان، چکیده یا هر بند/تیتر کلیک کنید تا مستقیماً ویرایش، تراز یا جابه‌جا شود.
+            <strong>ویرایش مستقیم در پیش‌نمایش فعال است:</strong> روی عنوان یا هر بند کلیک کنید تا مستقیماً ویرایش/تراز شود.
           </span>
+          <label className="inline-flex cursor-pointer items-center gap-1.5 font-bold text-amber-900">
+            <input
+              type="checkbox"
+              checked={showA4Guides}
+              onChange={(e) => setShowA4Guides(e.target.checked)}
+              className="rounded"
+            />
+            <span>خط‌کش صفحات A4</span>
+          </label>
         </div>
       )}
       {/* 1. Cover / Title Page */}
@@ -320,7 +453,55 @@ export function ThesisDocumentView({
       <section className="print-page-break rounded-2xl border border-slate-200 bg-white p-8 shadow-xs space-y-6">
         <div className="space-y-2">
           <h2 className="text-lg font-extrabold">{isEnMain ? 'Abstract' : 'چکیده'}</h2>
-          <p className="text-sm leading-7 text-justify">{isEnMain ? form.abstractEn : form.abstractFa}</p>
+          {editable &&
+          editing?.kind === 'meta' &&
+          (editing.field === 'abstractFa' || editing.field === 'abstractEn') ? (
+            <div className="no-print space-y-2 rounded-xl border border-sky-300 bg-sky-50/70 p-3">
+              <textarea
+                rows={4}
+                autoFocus
+                dir={editing.field === 'abstractEn' ? 'ltr' : 'rtl'}
+                value={editing.value}
+                onChange={(e) => setEditing({ ...editing, value: e.target.value })}
+                className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm leading-7"
+              />
+              <div className="flex justify-end gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1"
+                >
+                  لغو
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onUpdateFormField?.(editing.field, editing.value);
+                    setEditing(null);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1 font-bold text-white"
+                >
+                  <Check className="h-3.5 w-3.5" /> ذخیره چکیده
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p
+              onClick={() =>
+                editable &&
+                onUpdateFormField &&
+                setEditing({
+                  kind: 'meta',
+                  field: isEnMain ? 'abstractEn' : 'abstractFa',
+                  value: isEnMain ? form.abstractEn : form.abstractFa,
+                })
+              }
+              title={editable ? 'کلیک برای ویرایش مستقیم چکیده' : undefined}
+              className={`text-sm leading-7 text-justify ${editable && onUpdateFormField ? 'cursor-text rounded-lg p-1.5 -m-1.5 hover:bg-sky-50/60 hover:ring-1 hover:ring-sky-300' : ''}`}
+            >
+              {isEnMain ? form.abstractEn : form.abstractFa}
+            </p>
+          )}
           <p className="text-xs font-bold text-slate-700">
             {isEnMain ? `Keywords: ${form.keywordsEn}` : `واژگان کلیدی: ${form.keywordsFa}`}
           </p>
@@ -391,10 +572,11 @@ export function ThesisDocumentView({
         const chapterFootnotes: string[] = [];
 
         return (
-          <section
+          <A4ChapterSection
             key={ch.id}
             dir={isEnMain ? 'ltr' : 'rtl'}
-            className="print-page-break rounded-2xl border border-slate-200 bg-white p-8 shadow-xs space-y-4"
+            showGuides={showA4Guides}
+            label={isEnMain ? `Chapter ${chNum}` : `فصل ${chNum}`}
           >
             <h2 className="border-b border-slate-200 pb-2 text-xl font-extrabold text-slate-950">
               {isEnMain ? `Chapter ${chNum}: ${chTitle}` : `فصل ${chNum}: ${chTitle}`}
@@ -406,6 +588,7 @@ export function ThesisDocumentView({
 
               if (isEditingThisBlock) {
                 const isPara = block.type === 'paragraph';
+                const isTableEdit = block.type === 'table' && editing.tableRows;
                 return (
                   <div
                     key={bIdx}
@@ -417,10 +600,10 @@ export function ThesisDocumentView({
                           <>
                             {(
                               [
-                                { id: 'right', label: 'راست', icon: AlignRight },
-                                { id: 'center', label: 'وسط', icon: AlignCenter },
-                                { id: 'left', label: 'چپ', icon: AlignLeft },
-                                { id: 'justify', label: 'هم‌تراز', icon: AlignJustify },
+                                { id: 'right', label: 'راست‌چین', icon: AlignRight },
+                                { id: 'center', label: 'وسط‌چین', icon: AlignCenter },
+                                { id: 'left', label: 'چپ‌چین', icon: AlignLeft },
+                                { id: 'justify', label: 'تراز دوطرفه', icon: AlignJustify },
                               ] as const
                             ).map((al) => {
                               const Icon = al.icon;
@@ -450,16 +633,49 @@ export function ThesisDocumentView({
                             >
                               {(editing.dir ?? (isEnMain ? 'ltr' : 'rtl')).toUpperCase()}
                             </button>
+                            <span className="mx-0.5 h-4 w-px bg-sky-200" />
+                            <button
+                              type="button"
+                              onClick={() => setEditing({ ...editing, text: `${editing.text} **متن پررنگ**` })}
+                              className="rounded bg-white p-1 text-slate-700 hover:bg-slate-100"
+                              title="افزودن متن پررنگ (**...**)"
+                            >
+                              <Bold className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditing({ ...editing, text: `${editing.text} *متن مورب*` })}
+                              className="rounded bg-white p-1 text-slate-700 hover:bg-slate-100"
+                              title="افزودن متن مورب (*...*)"
+                            >
+                              <Italic className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditing({ ...editing, text: `${editing.text} $x^2$` })}
+                              className="rounded bg-white p-1 text-slate-700 hover:bg-slate-100"
+                              title="افزودن فرمول درون‌متنی"
+                            >
+                              <Sigma className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditing({ ...editing, text: `${editing.text}@fn[توضیح پانویس]` })}
+                              className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-cyan-800 hover:bg-cyan-50"
+                              title="افزودن پانویس (@fn[...])"
+                            >
+                              +پانویس
+                            </button>
                           </>
                         )}
                       </div>
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1">
                         <button
                           type="button"
                           onClick={() => moveBlock(ch.id, blocks, bIdx, -1)}
                           disabled={bIdx === 0}
                           className="rounded bg-white p-1 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
-                          title="انتقال به بالا"
+                          title="انتقال این بخش به بالا"
                         >
                           <ArrowUp className="h-3.5 w-3.5" />
                         </button>
@@ -468,9 +684,17 @@ export function ThesisDocumentView({
                           onClick={() => moveBlock(ch.id, blocks, bIdx, 1)}
                           disabled={bIdx === blocks.length - 1}
                           className="rounded bg-white p-1 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
-                          title="انتقال به پایین"
+                          title="انتقال این بخش به پایین"
                         >
                           <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => duplicateBlock(ch.id, blocks, bIdx)}
+                          className="rounded bg-white p-1 text-slate-700 hover:bg-slate-100"
+                          title="کپی / تکرار این بخش"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
@@ -482,22 +706,102 @@ export function ThesisDocumentView({
                         </button>
                         <button
                           type="button"
+                          onClick={() => insertBlockBelow(ch.id, blocks, bIdx, { type: 'heading2', text: 'عنوان بخش جدید' })}
+                          className="rounded bg-white px-1.5 py-1 font-semibold text-indigo-700 hover:bg-indigo-50"
+                          title="افزودن تیتر بخش جدید زیر این بخش"
+                        >
+                          +تیتر
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => insertBlockBelow(ch.id, blocks, bIdx, { type: 'pagebreak' })}
+                          className="rounded bg-white p-1 text-amber-700 hover:bg-amber-50"
+                          title="افزودن شکست صفحه A4 زیر این بخش"
+                        >
+                          <SeparatorHorizontal className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => deleteBlock(ch.id, blocks, bIdx)}
                           className="rounded bg-white p-1 text-rose-600 hover:bg-rose-50"
-                          title="حذف این بخش"
+                          title="حذف کامل این بخش"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
-                    <textarea
-                      rows={Math.min(8, Math.max(2, Math.ceil(editing.text.length / 80)))}
-                      autoFocus
-                      dir={editing.dir ?? (isEnMain ? 'ltr' : 'rtl')}
-                      value={editing.text}
-                      onChange={(e) => setEditing({ ...editing, text: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm leading-7 focus:border-sky-500 focus:outline-none"
-                    />
+
+                    {isTableEdit ? (
+                      <div className="space-y-2">
+                        <input
+                          type="text"
+                          value={editing.tableCaption ?? ''}
+                          onChange={(e) => setEditing({ ...editing, tableCaption: e.target.value })}
+                          placeholder="عنوان جدول"
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold"
+                        />
+                        <div className="overflow-x-auto rounded-lg border border-slate-300 bg-white">
+                          <table className="w-full border-collapse text-xs">
+                            <tbody>
+                              {editing.tableRows!.map((row, rIdx) => (
+                                <tr key={rIdx} className={rIdx === 0 ? 'bg-slate-100' : ''}>
+                                  {row.map((cell, cIdx) => (
+                                    <td key={cIdx} className="border border-slate-200 p-0.5">
+                                      <input
+                                        type="text"
+                                        value={cell}
+                                        onChange={(e) => {
+                                          const nextRows = editing.tableRows!.map((r, ri) =>
+                                            ri === rIdx ? r.map((c, ci) => (ci === cIdx ? e.target.value : c)) : r,
+                                          );
+                                          setEditing({ ...editing, tableRows: nextRows });
+                                        }}
+                                        className="w-full px-1.5 py-1 text-center text-xs focus:bg-sky-50 focus:outline-none"
+                                      />
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                        <div className="flex gap-1.5 text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditing({
+                                ...editing,
+                                tableRows: [...editing.tableRows!, Array(editing.tableRows![0]?.length ?? 2).fill('')],
+                              })
+                            }
+                            className="rounded bg-white px-2 py-1 font-bold text-slate-700 border border-slate-200"
+                          >
+                            + سطر
+                          </button>
+                          {editing.tableRows!.length > 2 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditing({ ...editing, tableRows: editing.tableRows!.slice(0, -1) })
+                              }
+                              className="rounded bg-rose-50 px-2 py-1 font-bold text-rose-700 border border-rose-200"
+                            >
+                              - حذف سطر آخر
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <textarea
+                        rows={Math.min(10, Math.max(2, Math.ceil(editing.text.length / 75) + editing.text.split('\n').length - 1))}
+                        autoFocus
+                        dir={block.type === 'math' || block.type === 'code' ? 'ltr' : editing.dir ?? (isEnMain ? 'ltr' : 'rtl')}
+                        value={editing.text}
+                        onChange={(e) => setEditing({ ...editing, text: e.target.value })}
+                        className={`w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm leading-7 focus:border-sky-500 focus:outline-none ${block.type === 'math' || block.type === 'code' ? 'font-mono text-xs' : ''}`}
+                      />
+                    )}
+
                     <div className="flex justify-end gap-2 text-xs">
                       <button
                         type="button"
@@ -508,9 +812,7 @@ export function ThesisDocumentView({
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
-                          commitBlockEdit(ch.id, blocks, bIdx, editing.text, editing.align, editing.dir)
-                        }
+                        onClick={() => commitBlockEdit(ch.id, blocks, bIdx, editing)}
                         className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3.5 py-1 font-bold text-white hover:bg-slate-800"
                       >
                         <Check className="h-3.5 w-3.5" /> ذخیره تغییرات
@@ -672,7 +974,16 @@ export function ThesisDocumentView({
               }
               if (block.type === 'list') {
                 return (
-                  <ul key={bIdx} className={`list-disc space-y-1 text-sm text-slate-800 ${isEnMain ? 'pl-6' : 'pr-6'}`}>
+                  <ul
+                    key={bIdx}
+                    onClick={() =>
+                      editable &&
+                      onUpdateChapterBody &&
+                      setEditing({ kind: 'block', chapterId: ch.id, blockIndex: bIdx, text: block.items.join('\n') })
+                    }
+                    title={editable ? 'کلیک برای ویرایش لیست' : undefined}
+                    className={`list-disc space-y-1 text-sm text-slate-800 ${isEnMain ? 'pl-6' : 'pr-6'} ${editable ? 'cursor-text rounded-lg py-1 hover:bg-sky-50/60 hover:ring-1 hover:ring-sky-300' : ''}`}
+                  >
                     {block.items.map((item, i) => (
                       <li key={i} dangerouslySetInnerHTML={{ __html: renderInlineText(item, chapterFootnotes, crossRefs) }} />
                     ))}
@@ -681,7 +992,16 @@ export function ThesisDocumentView({
               }
               if (block.type === 'orderedList') {
                 return (
-                  <ol key={bIdx} className={`list-decimal space-y-1 text-sm text-slate-800 ${isEnMain ? 'pl-6' : 'pr-6'}`}>
+                  <ol
+                    key={bIdx}
+                    onClick={() =>
+                      editable &&
+                      onUpdateChapterBody &&
+                      setEditing({ kind: 'block', chapterId: ch.id, blockIndex: bIdx, text: block.items.join('\n') })
+                    }
+                    title={editable ? 'کلیک برای ویرایش لیست شماره‌دار' : undefined}
+                    className={`list-decimal space-y-1 text-sm text-slate-800 ${isEnMain ? 'pl-6' : 'pr-6'} ${editable ? 'cursor-text rounded-lg py-1 hover:bg-sky-50/60 hover:ring-1 hover:ring-sky-300' : ''}`}
+                  >
                     {block.items.map((item, i) => (
                       <li key={i} dangerouslySetInnerHTML={{ __html: renderInlineText(item, chapterFootnotes, crossRefs) }} />
                     ))}
@@ -700,7 +1020,13 @@ export function ThesisDocumentView({
                   <div
                     key={bIdx}
                     dir="ltr"
-                    className="my-3 flex items-center justify-between gap-3 overflow-x-auto rounded-xl bg-slate-50/70 px-4 py-2"
+                    onClick={() =>
+                      editable &&
+                      onUpdateChapterBody &&
+                      setEditing({ kind: 'block', chapterId: ch.id, blockIndex: bIdx, text: block.tex })
+                    }
+                    title={editable ? 'کلیک برای ویرایش فرمول ریاضی' : undefined}
+                    className={`my-3 flex items-center justify-between gap-3 overflow-x-auto rounded-xl bg-slate-50/70 px-4 py-2 ${editable ? 'cursor-text hover:ring-1 hover:ring-sky-400' : ''}`}
                   >
                     <div className="flex-1 text-center" dangerouslySetInnerHTML={{ __html: html }} />
                     <span className="shrink-0 text-xs font-semibold text-slate-500">
@@ -714,10 +1040,25 @@ export function ThesisDocumentView({
                   <pre
                     key={bIdx}
                     dir="ltr"
-                    className="overflow-x-auto rounded-xl bg-slate-900 p-3 text-xs text-slate-100"
+                    onClick={() =>
+                      editable &&
+                      onUpdateChapterBody &&
+                      setEditing({ kind: 'block', chapterId: ch.id, blockIndex: bIdx, text: block.code })
+                    }
+                    title={editable ? 'کلیک برای ویرایش کد' : undefined}
+                    className={`overflow-x-auto rounded-xl bg-slate-900 p-3 text-xs text-slate-100 ${editable ? 'cursor-text hover:ring-2 hover:ring-sky-400' : ''}`}
                   >
                     {block.code}
                   </pre>
+                );
+              }
+              if (block.type === 'pagebreak') {
+                return (
+                  <div key={bIdx} className="print-page-break my-4 flex items-center border-t-2 border-dashed border-sky-400 pt-1">
+                    <span className="no-print mx-auto -mt-4 rounded-full border border-sky-300 bg-sky-50 px-3 py-0.5 text-[10px] font-bold text-sky-800">
+                      شکست صفحه A4 (شروع صفحه جدید از اینجا)
+                    </span>
+                  </div>
                 );
               }
               if (block.type === 'figure') {
@@ -737,7 +1078,23 @@ export function ThesisDocumentView({
               if (block.type === 'table') {
                 tabNum += 1;
                 return (
-                  <div key={bIdx} className="my-4 space-y-2 overflow-x-auto">
+                  <div
+                    key={bIdx}
+                    onClick={() =>
+                      editable &&
+                      onUpdateChapterBody &&
+                      setEditing({
+                        kind: 'block',
+                        chapterId: ch.id,
+                        blockIndex: bIdx,
+                        text: '',
+                        tableCaption: block.caption,
+                        tableRows: block.rows.map((r) => [...r]),
+                      })
+                    }
+                    title={editable ? 'کلیک برای ویرایش مستقیم سلول‌های جدول' : undefined}
+                    className={`my-4 space-y-2 overflow-x-auto ${editable ? 'cursor-pointer rounded-xl p-1.5 -m-1.5 hover:bg-sky-50/50 hover:ring-1 hover:ring-sky-300' : ''}`}
+                  >
                     <p className="text-center text-xs font-bold text-slate-700">
                       {isEnMain ? `Table ${chNum}-${tabNum}: ` : `جدول ${chNum}-${tabNum}: `}
                       {block.caption}
@@ -778,7 +1135,7 @@ export function ThesisDocumentView({
                 </ol>
               </div>
             )}
-          </section>
+          </A4ChapterSection>
         );
       })}
 
