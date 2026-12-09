@@ -1,11 +1,7 @@
-import { Globe, GraduationCap, Wrench } from 'lucide-react';
+import { Globe, GraduationCap, PenTool, Wrench } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { UNIVERSITY_CONFIG } from '@generator/index';
 import { StepIndicator } from './components/StepIndicator';
-
-const StudentToolsModal = lazy(() =>
-  import('./components/StudentToolsModal').then((m) => ({ default: m.StudentToolsModal })),
-);
 import { useThesisWizard } from './hooks/useThesisWizard';
 import { ConfigStep } from './pages/ConfigStep';
 import { DegreeStep } from './pages/DegreeStep';
@@ -14,6 +10,13 @@ import { GettingStartedStep } from './pages/GettingStartedStep';
 import { InfoStep } from './pages/InfoStep';
 import { PreviewStep } from './pages/PreviewStep';
 import { WelcomeStep } from './pages/WelcomeStep';
+
+const StudentToolsModal = lazy(() =>
+  import('./components/StudentToolsModal').then((m) => ({ default: m.StudentToolsModal })),
+);
+const ThesisStudio = lazy(() =>
+  import('./pages/ThesisStudio').then((m) => ({ default: m.ThesisStudio })),
+);
 
 export function App() {
   const {
@@ -33,6 +36,7 @@ export function App() {
   const [maxVisitedStep, setMaxVisitedStep] = useState<number>(1);
   const [lastZipBlob, setLastZipBlob] = useState<Blob | null>(null);
   const [lastZipName, setLastZipName] = useState<string>('tehran-thesis-project.zip');
+  const [studioOpen, setStudioOpen] = useState<boolean>(false);
   const [toolsOpen, setToolsOpen] = useState<boolean>(false);
   const [toolsTab, setToolsTab] = useState<'pdf15' | 'table' | 'doi' | 'glossary'>('pdf15');
 
@@ -42,6 +46,7 @@ export function App() {
   };
 
   const goToStep = (next: number) => {
+    setStudioOpen(false);
     setStep(next);
     setMaxVisitedStep((prev) => Math.max(prev, next));
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -50,8 +55,8 @@ export function App() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       {/* Header */}
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+      <header className="no-print sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <button
             type="button"
             onClick={() => goToStep(1)}
@@ -65,7 +70,7 @@ export function App() {
                 {uiLang === 'fa' ? 'تهران تز — نسخهٔ جامعه کاربری' : 'Tehran Thesis — Community Edition'}
               </span>
               <span className="block text-[11px] text-slate-500">
-                {uiLang === 'fa' ? 'سامانه ساخت قالب پایان‌نامه دانشگاه تهران' : 'UT Thesis Template Generator'}
+                {uiLang === 'fa' ? 'سامانه ساخت و نگارش آنلاین پایان‌نامه دانشگاه تهران' : 'UT Thesis Studio & Generator'}
               </span>
             </div>
           </button>
@@ -73,12 +78,25 @@ export function App() {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => setStudioOpen((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                studioOpen
+                  ? 'bg-slate-900 text-white'
+                  : 'border border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+              }`}
+            >
+              <PenTool className="h-3.5 w-3.5" />
+              <span>{studioOpen ? 'بازگشت به مراحل' : 'ویرایشگر آنلاین'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => openTools('pdf15')}
               className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-900 hover:bg-sky-100"
               title="برش ۱۵ صفحه اول PDF، ساخت جدول و تبدیل DOI"
             >
               <Wrench className="h-3.5 w-3.5 text-sky-700" />
-              <span>{uiLang === 'fa' ? 'ابزارهای کمکی' : 'Tools'}</span>
+              <span className="hidden sm:inline">{uiLang === 'fa' ? 'ابزارهای کمکی' : 'Tools'}</span>
             </button>
 
             <button
@@ -95,97 +113,111 @@ export function App() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8 space-y-6">
-        <StepIndicator
-          currentStep={step}
-          maxVisitedStep={maxVisitedStep}
-          uiLang={uiLang}
-          onSelectStep={(s) => goToStep(s)}
-        />
+      <main className={`mx-auto w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 space-y-6 ${studioOpen ? 'max-w-7xl' : 'max-w-5xl'}`}>
+        {studioOpen ? (
+          <Suspense fallback={<div className="py-12 text-center text-sm text-slate-500">در حال بارگذاری ویرایشگر آنلاین...</div>}>
+            <ThesisStudio
+              form={form}
+              onChange={updateField}
+              onBackToWizard={() => setStudioOpen(false)}
+            />
+          </Suspense>
+        ) : (
+          <>
+            <StepIndicator
+              currentStep={step}
+              maxVisitedStep={maxVisitedStep}
+              uiLang={uiLang}
+              onSelectStep={(s) => goToStep(s)}
+            />
 
-        {step === 1 && (
-          <WelcomeStep
-            uiLang={uiLang}
-            onStart={() => goToStep(2)}
-            onImportJson={(txt) => importJsonConfig(txt)}
-          />
-        )}
+            {step === 1 && (
+              <WelcomeStep
+                uiLang={uiLang}
+                onStart={() => goToStep(2)}
+                onOpenStudio={() => setStudioOpen(true)}
+                onImportJson={(txt) => importJsonConfig(txt)}
+              />
+            )}
 
-        {step === 2 && (
-          <DegreeStep
-            selectedDegree={form.degree}
-            uiLang={uiLang}
-            onSelect={selectDegree}
-            onBack={() => goToStep(1)}
-            onNext={() => goToStep(3)}
-          />
-        )}
+            {step === 2 && (
+              <DegreeStep
+                selectedDegree={form.degree}
+                uiLang={uiLang}
+                onSelect={selectDegree}
+                onBack={() => goToStep(1)}
+                onNext={() => goToStep(3)}
+              />
+            )}
 
-        {step === 3 && (
-          <InfoStep
-            form={form}
-            uiLang={uiLang}
-            onChange={updateField}
-            onSelectFaculty={selectFaculty}
-            onBack={() => goToStep(2)}
-            onNext={() => goToStep(4)}
-          />
-        )}
+            {step === 3 && (
+              <InfoStep
+                form={form}
+                uiLang={uiLang}
+                onChange={updateField}
+                onSelectFaculty={selectFaculty}
+                onBack={() => goToStep(2)}
+                onNext={() => goToStep(4)}
+              />
+            )}
 
-        {step === 4 && (
-          <ConfigStep
-            form={form}
-            uiLang={uiLang}
-            onChange={updateField}
-            onBack={() => goToStep(3)}
-            onNext={() => goToStep(5)}
-          />
-        )}
+            {step === 4 && (
+              <ConfigStep
+                form={form}
+                uiLang={uiLang}
+                onChange={updateField}
+                onBack={() => goToStep(3)}
+                onNext={() => goToStep(5)}
+              />
+            )}
 
-        {step === 5 && (
-          <PreviewStep
-            form={form}
-            uiLang={uiLang}
-            onEditStep={(s) => goToStep(s)}
-            onExportJson={exportJsonConfig}
-            onBack={() => goToStep(4)}
-            onNext={() => goToStep(6)}
-          />
-        )}
+            {step === 5 && (
+              <PreviewStep
+                form={form}
+                uiLang={uiLang}
+                onEditStep={(s) => goToStep(s)}
+                onExportJson={exportJsonConfig}
+                onBack={() => goToStep(4)}
+                onNext={() => goToStep(6)}
+              />
+            )}
 
-        {step === 6 && (
-          <GenerateStep
-            form={form}
-            uiLang={uiLang}
-            onGenerated={(_files, blob, name) => {
-              setLastZipBlob(blob);
-              setLastZipName(name);
-            }}
-            onBack={() => goToStep(5)}
-            onNext={() => goToStep(7)}
-          />
-        )}
+            {step === 6 && (
+              <GenerateStep
+                form={form}
+                uiLang={uiLang}
+                onGenerated={(_files, blob, name) => {
+                  setLastZipBlob(blob);
+                  setLastZipName(name);
+                }}
+                onOpenStudio={() => setStudioOpen(true)}
+                onBack={() => goToStep(5)}
+                onNext={() => goToStep(7)}
+              />
+            )}
 
-        {step === 7 && (
-          <GettingStartedStep
-            form={form}
-            uiLang={uiLang}
-            zipBlob={lastZipBlob}
-            zipFileName={lastZipName}
-            onOpenTools={openTools}
-            onExportJson={exportJsonConfig}
-            onReset={() => {
-              resetForm();
-              setMaxVisitedStep(1);
-              goToStep(1);
-            }}
-            onBack={() => goToStep(6)}
-          />
+            {step === 7 && (
+              <GettingStartedStep
+                form={form}
+                uiLang={uiLang}
+                zipBlob={lastZipBlob}
+                zipFileName={lastZipName}
+                onOpenTools={openTools}
+                onExportJson={exportJsonConfig}
+                onReset={() => {
+                  resetForm();
+                  setMaxVisitedStep(1);
+                  goToStep(1);
+                }}
+                onBack={() => goToStep(6)}
+              />
+            )}
+          </>
         )}
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-white py-5 text-xs text-slate-600">
+      <footer className="no-print border-t border-slate-200 bg-white py-5 text-xs text-slate-600">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 space-y-2">
           <p className="leading-5">{uiLang === 'fa' ? UNIVERSITY_CONFIG.disclaimerFa : UNIVERSITY_CONFIG.disclaimerEn}</p>
           <p className="text-[11px] text-slate-500">

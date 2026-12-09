@@ -1,4 +1,5 @@
 import { getChaptersForProfile, getFacultyProfile, UNIVERSITY_CONFIG } from './profiles.js';
+import { renderChapterDraftToLatex } from './chapter-parser.js';
 import {
   renderCommandsTex,
   renderCustomBibEntries,
@@ -47,11 +48,31 @@ export function buildThesisProject(input: ThesisFormInput, assets: AssetBundle):
     files['tex/acronyms.tex'] = assets.acronymsTexText;
   }
 
-  // Degree- & discipline-aware chapters
-  chapters.forEach((chapter, index) => {
-    const title = input.mainLanguage === 'en' ? chapter.titleEn : chapter.titleFa;
-    files[`tex/${chapter.id}.tex`] = renderSampleChapter(index, title, input);
-  });
+  // Degree- & discipline-aware chapters (use student's online studio drafts if edited)
+  if (input.chapterDrafts && input.chapterDrafts.length > 0) {
+    input.chapterDrafts.forEach((draft) => {
+      files[`tex/${draft.id}.tex`] = renderChapterDraftToLatex(draft, input, input.mediaAssets ?? []);
+    });
+  } else {
+    chapters.forEach((chapter, index) => {
+      const title = input.mainLanguage === 'en' ? chapter.titleEn : chapter.titleFa;
+      files[`tex/${chapter.id}.tex`] = renderSampleChapter(index, title, input);
+    });
+  }
+
+  // Embed any uploaded/generated images or charts from Online Studio into img/
+  for (const media of input.mediaAssets ?? []) {
+    const clean = media.dataBase64.includes(',') ? media.dataBase64.split(',')[1] : media.dataBase64;
+    let bytes: Uint8Array;
+    if (typeof atob === 'function') {
+      const bin = atob(clean);
+      bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    } else {
+      bytes = new Uint8Array(Buffer.from(clean, 'base64'));
+    }
+    files[`img/${media.filename}`] = bytes;
+  }
 
   // Appendices
   if (input.includeAppendices) {

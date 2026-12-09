@@ -43,6 +43,22 @@ export interface CustomReferenceItem {
   url?: string;
 }
 
+export interface ThesisChapterDraft {
+  id: string;
+  titleFa: string;
+  titleEn: string;
+  body: string;
+}
+
+export interface ThesisMediaAsset {
+  id: string;
+  filename: string;
+  mimeType: string;
+  dataBase64: string;
+  width?: number;
+  height?: number;
+}
+
 export interface DegreeProfile {
   id: DegreeId;
   classOption: DegreeId;
@@ -207,6 +223,8 @@ export interface ThesisFormInput {
   persianMathDigits: boolean;
   ethicsCodeFa?: string;
   customReferences: CustomReferenceItem[];
+  chapterDrafts?: ThesisChapterDraft[];
+  mediaAssets?: ThesisMediaAsset[];
 }
 
 export interface ValidationIssue {

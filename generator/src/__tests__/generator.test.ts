@@ -6,10 +6,14 @@ import {
   buildThesisProject,
   createDefaultFormInput,
   createProjectZipBytes,
+  createThesisDocxBytes,
   escapeLatex,
+  extractDocumentOutline,
   FACULTY_PROFILES,
   getDefaultLatinDegreeText,
   getDegreeProfile,
+  parseChapterBody,
+  renderChapterDraftToLatex,
   validateThesisInput,
   type AssetBundle,
 } from '../index.js';
@@ -202,5 +206,152 @@ describe('Degree profiles & project generation', () => {
     expect(refFiles['tex/faTitle.tex']).toContain('\\ethicscode{IR.UT.LIT.REC.1404.012}');
     expect(refFiles['tex/MyReferences.bib']).toContain('@book{shafiei1402,');
     expect(refFiles['tex/MyReferences.bib']).toContain('language = {Persian}');
+  });
+});
+
+describe('Online Studio chapter parser & Word (.docx) builder', () => {
+  it('parses headings, math blocks, figures, tables, lists, and quotes and extracts ToC/LoF/LoT', () => {
+    const body = [
+      '## پیشینه پژوهش',
+      'این متن یک @cite[shafiei1402] و فرمول $x^2 + y^2$ دارد.',
+      '### مدل ریاضی',
+      '$$E = mc^2$$',
+      '![نمودار دقت مدل](media:m_acc)',
+      '[[table:نتایج نهایی پژوهش]]',
+      'مدل | دقت',
+      'پایه | 92%',
+      'پیشنهادی | 98.4%',
+      '[[/table]]',
+      '- مورد اول',
+      '- مورد دوم',
+      '> نقل قول علمی مهم',
+    ].join('\n');
+
+    const blocks = parseChapterBody(body);
+    expect(blocks.some((b) => b.type === 'heading2' && b.text === 'پیشینه پژوهش')).toBe(true);
+    expect(blocks.some((b) => b.type === 'heading3' && b.text === 'مدل ریاضی')).toBe(true);
+    expect(blocks.some((b) => b.type === 'math' && b.tex === 'E = mc^2')).toBe(true);
+    expect(blocks.some((b) => b.type === 'figure' && b.mediaId === 'm_acc' && b.caption === 'نمودار دقت مدل')).toBe(true);
+    expect(blocks.some((b) => b.type === 'table' && b.caption === 'نتایج نهایی پژوهش' && b.rows.length === 3)).toBe(true);
+    expect(blocks.some((b) => b.type === 'list' && b.items.length === 2)).toBe(true);
+    expect(blocks.some((b) => b.type === 'quote' && b.text === 'نقل قول علمی مهم')).toBe(true);
+
+    const outline = extractDocumentOutline(
+      [
+        {
+          id: 'ch1',
+          titleFa: 'مقدمه و کلیات',
+          titleEn: 'Introduction',
+          body,
+        },
+      ],
+      'fa',
+    );
+    expect(outline.toc).toHaveLength(3);
+    expect(outline.toc[0]).toMatchObject({ level: 1, title: 'مقدمه و کلیات', chapterIndex: 1 });
+    expect(outline.toc[1]).toMatchObject({ level: 2, title: 'پیشینه پژوهش', chapterIndex: 1 });
+    expect(outline.toc[2]).toMatchObject({ level: 3, title: 'مدل ریاضی', chapterIndex: 1 });
+    expect(outline.figures).toHaveLength(1);
+    expect(outline.figures[0]).toMatchObject({ number: '1-1', caption: 'نمودار دقت مدل', mediaId: 'm_acc' });
+    expect(outline.tables).toHaveLength(1);
+    expect(outline.tables[0]).toMatchObject({ number: '1-1', caption: 'نتایج نهایی پژوهش' });
+  });
+
+  it('renders custom chapterDrafts and mediaAssets into LaTeX files and ZIP bytes', async () => {
+    const assets = createMockAssets();
+    const tinyPngBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+    const input = {
+      ...createDefaultFormInput('msc', 'ece'),
+      chapterDrafts: [
+        {
+          id: 'ch1',
+          titleFa: 'فصل سفارشی تست',
+          titleEn: 'Custom Chapter',
+          body: [
+            '## بخش اول تست',
+            'متن فارسی همراه با @cite[ref1]',
+            '$$a^2 + b^2 = c^2$$',
+            '![تصویر نمونه](media:m1)',
+            '[[table:جدول نتایج]]',
+            'شاخص | مقدار',
+            'دقت | 95%',
+            '[[/table]]',
+          ].join('\n'),
+        },
+      ],
+      mediaAssets: [
+        {
+          id: 'm1',
+          filename: 'sample_chart.png',
+          mimeType: 'image/png',
+          dataBase64: tinyPngBase64,
+        },
+      ],
+    };
+
+    const latex = renderChapterDraftToLatex(input.chapterDrafts[0], input, input.mediaAssets);
+    expect(latex).toContain('\\chapter{فصل سفارشی تست}');
+    expect(latex).toContain('\\section{بخش اول تست}');
+    expect(latex).toContain('\\cite{ref1}');
+    expect(latex).toContain('\\includegraphics');
+    expect(latex).toContain('sample_chart');
+    expect(latex).toContain('\\begin{table}');
+
+    const files = buildThesisProject(input, assets);
+    const zipBytes = await createProjectZipBytes(files);
+    const loadedZip = await JSZip.loadAsync(zipBytes);
+    expect(loadedZip.file('tehran-thesis-project/img/sample_chart.png')).not.toBeNull();
+    const ch1Text = await loadedZip.file('tehran-thesis-project/tex/ch1.tex')?.async('string');
+    expect(ch1Text).toContain('\\chapter{فصل سفارشی تست}');
+  });
+
+  it('builds a valid Word (.docx) package containing UT logo and thesis chapters', async () => {
+    const repoRoot = path.resolve(import.meta.dirname, '../../..');
+    const assets = createMockAssets();
+    assets.binaryFiles['img/logo.png'] = new Uint8Array(fs.readFileSync(path.join(repoRoot, 'img/logo.png')));
+    assets.binaryFiles['img/logo-en.png'] = new Uint8Array(fs.readFileSync(path.join(repoRoot, 'img/logo-en.png')));
+
+    const tinyPngBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+    const input = {
+      ...createDefaultFormInput('msc', 'ece'),
+      titleFa: 'طراحی سامانه آزمون آنلاین پایان‌نامه',
+      firstNameFa: 'امیرحسین',
+      lastNameFa: 'میرزانژاد',
+      ethicsCodeFa: 'IR.UT.ECE.REC.1404.099',
+      chapterDrafts: [
+        {
+          id: 'ch1',
+          titleFa: 'مقدمه سامانه',
+          titleEn: 'Introduction',
+          body: '## بیان مسئله\nمحتوای آزمایشی برای خروجی ورد.\n![شکل تست](media:m1)',
+        },
+      ],
+      mediaAssets: [
+        {
+          id: 'm1',
+          filename: 'tiny.png',
+          mimeType: 'image/png',
+          dataBase64: tinyPngBase64,
+        },
+      ],
+    };
+
+    const docxBytes = await createThesisDocxBytes(input, assets);
+    expect(docxBytes.byteLength).toBeGreaterThan(5000);
+
+    const docxZip = await JSZip.loadAsync(docxBytes);
+    const docXml = await docxZip.file('word/document.xml')?.async('string');
+    expect(docXml).toBeDefined();
+    expect(docXml).toContain('طراحی سامانه آزمون آنلاین پایان‌نامه');
+    expect(docXml).toContain('امیرحسین میرزانژاد');
+    expect(docXml).toContain('مقدمه سامانه');
+    expect(docXml).toContain('IR.UT.ECE.REC.1404.099');
+
+    const mediaFiles = Object.keys(docxZip.files).filter((f) => f.startsWith('word/media/'));
+    expect(mediaFiles.length).toBeGreaterThanOrEqual(2);
   });
 });

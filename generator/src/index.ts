@@ -5,3 +5,5 @@ export * from './validator.js';
 export * from './latex-renderer.js';
 export * from './project-builder.js';
 export * from './zip-builder.js';
+export * from './chapter-parser.js';
+export * from './docx-builder.js';

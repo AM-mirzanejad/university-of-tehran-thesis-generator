@@ -23,7 +23,10 @@ function resolveFaculty(input: ThesisFormInput) {
 export function renderMainTex(input: ThesisFormInput): string {
   const degree = getDegreeProfile(input.degree);
   const faculty = getFacultyProfile(input.facultyId);
-  const chapters = getChaptersForProfile(input.degree, faculty?.degreeTrack);
+  const chapters =
+    input.chapterDrafts && input.chapterDrafts.length > 0
+      ? input.chapterDrafts
+      : getChaptersForProfile(input.degree, faculty?.degreeTrack);
   const citation = UNIVERSITY_CONFIG.citationStyles.find((c) => c.id === input.citationStyle) ?? UNIVERSITY_CONFIG.citationStyles[0];
 
   const options: string[] = [input.duplexMode, degree.classOption];

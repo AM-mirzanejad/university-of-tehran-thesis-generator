@@ -1,0 +1,383 @@
+import { escapeLatex } from './latex-escape.js';
+import { getChaptersForProfile, getFacultyProfile } from './profiles.js';
+import type {
+  DegreeId,
+  DegreeTrack,
+  DocumentLanguage,
+  ThesisChapterDraft,
+  ThesisFormInput,
+  ThesisMediaAsset,
+} from './types.js';
+
+export type ChapterBlock =
+  | { type: 'heading2'; text: string }
+  | { type: 'heading3'; text: string }
+  | { type: 'math'; tex: string }
+  | { type: 'figure'; mediaId: string; caption: string }
+  | { type: 'table'; caption: string; rows: string[][] }
+  | { type: 'quote'; text: string }
+  | { type: 'list'; items: string[] }
+  | { type: 'code'; lang: string; code: string }
+  | { type: 'paragraph'; text: string };
+
+export interface DocumentOutline {
+  toc: Array<{ level: 1 | 2 | 3; title: string; chapterIndex: number }>;
+  figures: Array<{ number: string; caption: string; mediaId: string }>;
+  tables: Array<{ number: string; caption: string }>;
+}
+
+/**
+ * Parses a student-editable chapter string into structured blocks for
+ * live HTML/PDF preview, Word (.docx) export, and LaTeX (.tex) generation.
+ */
+export function parseChapterBody(body: string): ChapterBlock[] {
+  const lines = body.replace(/\r\n/g, '\n').split('\n');
+  const blocks: ChapterBlock[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const raw = lines[i];
+    const trimmed = raw.trim();
+
+    if (!trimmed) {
+      i += 1;
+      continue;
+    }
+
+    // Display math block: $$ ... $$
+    if (trimmed.startsWith('$$')) {
+      if (trimmed.endsWith('$$') && trimmed.length > 4) {
+        blocks.push({ type: 'math', tex: trimmed.slice(2, -2).trim() });
+        i += 1;
+        continue;
+      }
+      const mathLines: string[] = [trimmed.slice(2)];
+      i += 1;
+      while (i < lines.length && !lines[i].trim().endsWith('$$')) {
+        mathLines.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length) {
+        mathLines.push(lines[i].trim().slice(0, -2));
+        i += 1;
+      }
+      blocks.push({ type: 'math', tex: mathLines.join('\n').trim() });
+      continue;
+    }
+
+    // Code block: ```lang ... ```
+    if (trimmed.startsWith('```')) {
+      const lang = trimmed.slice(3).trim() || 'text';
+      const codeLines: string[] = [];
+      i += 1;
+      while (i < lines.length && !lines[i].trim().startsWith('```')) {
+        codeLines.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length) i += 1;
+      blocks.push({ type: 'code', lang, code: codeLines.join('\n') });
+      continue;
+    }
+
+    // Table block: [[table:Caption]] ... [[/table]]
+    if (trimmed.startsWith('[[table:') && trimmed.endsWith(']]')) {
+      const caption = trimmed.slice('[[table:'.length, -2).trim() || 'جدول';
+      const tableLines: string[] = [];
+      i += 1;
+      while (i < lines.length && lines[i].trim() !== '[[/table]]') {
+        if (lines[i].trim()) tableLines.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length) i += 1;
+      const delimiter = tableLines.some((l) => l.includes('\t')) ? '\t' : '|';
+      const rows = tableLines.map((l) =>
+        l
+          .split(delimiter)
+          .map((c) => c.trim())
+          .filter((c, idx, arr) => !(delimiter === '|' && (idx === 0 || idx === arr.length - 1) && c === '')),
+      );
+      if (rows.length > 0) {
+        blocks.push({ type: 'table', caption, rows });
+      }
+      continue;
+    }
+
+    // Figure line: ![caption](media:id)
+    const figMatch = trimmed.match(/^!\[(.*?)\]\(media:([a-zA-Z0-9_.-]+)\)$/);
+    if (figMatch) {
+      blocks.push({ type: 'figure', caption: figMatch[1] || 'شکل', mediaId: figMatch[2] });
+      i += 1;
+      continue;
+    }
+
+    // Headings
+    if (trimmed.startsWith('### ')) {
+      blocks.push({ type: 'heading3', text: trimmed.slice(4).trim() });
+      i += 1;
+      continue;
+    }
+    if (trimmed.startsWith('## ')) {
+      blocks.push({ type: 'heading2', text: trimmed.slice(3).trim() });
+      i += 1;
+      continue;
+    }
+
+    // Quote block
+    if (trimmed.startsWith('> ')) {
+      const quoteLines: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith('> ')) {
+        quoteLines.push(lines[i].trim().slice(2));
+        i += 1;
+      }
+      blocks.push({ type: 'quote', text: quoteLines.join('\n') });
+      continue;
+    }
+
+    // Bullet list
+    if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+      const items: string[] = [];
+      while (i < lines.length && (lines[i].trim().startsWith('- ') || lines[i].trim().startsWith('* '))) {
+        items.push(lines[i].trim().slice(2).trim());
+        i += 1;
+      }
+      blocks.push({ type: 'list', items });
+      continue;
+    }
+
+    // Normal paragraph (collect until blank line or block starter)
+    const paraLines: string[] = [trimmed];
+    i += 1;
+    while (i < lines.length) {
+      const next = lines[i].trim();
+      if (
+        !next ||
+        next.startsWith('## ') ||
+        next.startsWith('### ') ||
+        next.startsWith('$$') ||
+        next.startsWith('```') ||
+        next.startsWith('[[table:') ||
+        next.startsWith('![') ||
+        next.startsWith('> ') ||
+        next.startsWith('- ') ||
+        next.startsWith('* ')
+      ) {
+        break;
+      }
+      paraLines.push(next);
+      i += 1;
+    }
+    blocks.push({ type: 'paragraph', text: paraLines.join(' ') });
+  }
+
+  return blocks;
+}
+
+export function extractDocumentOutline(chapters: ThesisChapterDraft[], lang: DocumentLanguage = 'fa'): DocumentOutline {
+  const toc: DocumentOutline['toc'] = [];
+  const figures: DocumentOutline['figures'] = [];
+  const tables: DocumentOutline['tables'] = [];
+
+  chapters.forEach((ch, idx) => {
+    const chNum = idx + 1;
+    const chTitle = lang === 'en' ? ch.titleEn || ch.titleFa : ch.titleFa || ch.titleEn;
+    toc.push({ level: 1, title: chTitle, chapterIndex: chNum });
+
+    let figCount = 0;
+    let tabCount = 0;
+    for (const block of parseChapterBody(ch.body)) {
+      if (block.type === 'heading2') {
+        toc.push({ level: 2, title: block.text, chapterIndex: chNum });
+      } else if (block.type === 'heading3') {
+        toc.push({ level: 3, title: block.text, chapterIndex: chNum });
+      } else if (block.type === 'figure') {
+        figCount += 1;
+        figures.push({ number: `${chNum}-${figCount}`, caption: block.caption, mediaId: block.mediaId });
+      } else if (block.type === 'table') {
+        tabCount += 1;
+        tables.push({ number: `${chNum}-${tabCount}`, caption: block.caption });
+      }
+    }
+  });
+
+  return { toc, figures, tables };
+}
+
+function inlineTextToLatex(text: string): string {
+  // Preserve @cite[key], @gls[key], and $inline math$ safely while escaping prose
+  const tokens: Array<{ placeholder: string; latex: string }> = [];
+  let idx = 0;
+  let working = text
+    .replace(/@cite\[([a-zA-Z0-9_:.-]+)\]/g, (_m, k) => {
+      const ph = `@@TOK${idx++}@@`;
+      tokens.push({ placeholder: ph, latex: `\\cite{${k}}` });
+      return ph;
+    })
+    .replace(/@gls\[([a-zA-Z0-9_:.-]+)\]/g, (_m, k) => {
+      const ph = `@@TOK${idx++}@@`;
+      tokens.push({ placeholder: ph, latex: `\\gls{${k}}` });
+      return ph;
+    })
+    .replace(/\$([^$\n]+)\$/g, (_m, math) => {
+      const ph = `@@TOK${idx++}@@`;
+      tokens.push({ placeholder: ph, latex: `$${math}$` });
+      return ph;
+    });
+
+  working = escapeLatex(working);
+  for (const t of tokens) {
+    working = working.replace(t.placeholder, t.latex);
+  }
+  return working;
+}
+
+export function renderChapterDraftToLatex(
+  draft: ThesisChapterDraft,
+  input: ThesisFormInput,
+  mediaAssets: ThesisMediaAsset[] = [],
+): string {
+  const isEn = input.mainLanguage === 'en';
+  const chapterTitle = isEn ? draft.titleEn || draft.titleFa : draft.titleFa || draft.titleEn;
+  const blocks = parseChapterBody(draft.body);
+  const mediaById = new Map(mediaAssets.map((m) => [m.id, m]));
+
+  const out: string[] = [`% !TeX root=../main.tex`, `\\chapter{${escapeLatex(chapterTitle)}}`, ''];
+
+  let eqCount = 0;
+  let figCount = 0;
+  let tabCount = 0;
+
+  for (const block of blocks) {
+    if (block.type === 'heading2') {
+      out.push(`\\section{${escapeLatex(block.text)}}`, '');
+    } else if (block.type === 'heading3') {
+      out.push(`\\subsection{${escapeLatex(block.text)}}`, '');
+    } else if (block.type === 'paragraph') {
+      out.push(inlineTextToLatex(block.text), '');
+    } else if (block.type === 'quote') {
+      out.push(`\\begin{quote}`, inlineTextToLatex(block.text), `\\end{quote}`, '');
+    } else if (block.type === 'list') {
+      out.push(`\\begin{itemize}`);
+      for (const item of block.items) {
+        out.push(`\t\\item ${inlineTextToLatex(item)}`);
+      }
+      out.push(`\\end{itemize}`, '');
+    } else if (block.type === 'math') {
+      eqCount += 1;
+      out.push(
+        `\\begin{equation}`,
+        `\t${block.tex}`,
+        `\t\\label{eq:${draft.id}-${eqCount}}`,
+        `\\end{equation}`,
+        '',
+      );
+    } else if (block.type === 'figure') {
+      figCount += 1;
+      const asset = mediaById.get(block.mediaId);
+      const imageRef = asset ? asset.filename.replace(/\.[^.]+$/, '') : block.mediaId === 'sample-lion' ? 'lion' : 'lion';
+      out.push(
+        `\\begin{figure}[htbp]`,
+        `\t\\centering`,
+        `\t\\includegraphics[width=0.65\\textwidth]{${imageRef}}`,
+        `\t\\caption{${escapeLatex(block.caption)}}`,
+        `\t\\label{fig:${draft.id}-${figCount}}`,
+        `\\end{figure}`,
+        '',
+      );
+    } else if (block.type === 'table') {
+      tabCount += 1;
+      const colCount = Math.max(...block.rows.map((r) => r.length));
+      const colSpec = `|${Array(colCount).fill('c').join('|')}|`;
+      out.push(
+        `\\begin{table}[htbp]`,
+        `\t\\centering`,
+        `\t\\caption{${escapeLatex(block.caption)}}`,
+        `\t\\label{tab:${draft.id}-${tabCount}}`,
+        `\t\\begin{tabular}{${colSpec}}`,
+        `\t\t\\hline`,
+      );
+      block.rows.forEach((row, rIdx) => {
+        const padded = Array.from({ length: colCount }, (_, cIdx) => inlineTextToLatex(row[cIdx] ?? ''));
+        const line = rIdx === 0 ? padded.map((c) => `\\textbf{${c}}`).join(' & ') : padded.join(' & ');
+        out.push(`\t\t${line} \\\\`, `\t\t\\hline`);
+      });
+      out.push(`\t\\end{tabular}`, `\\end{table}`, '');
+    } else if (block.type === 'code') {
+      out.push(`\\begin{lstlisting}[language=${block.lang}]`, block.code, `\\end{lstlisting}`, '');
+    }
+  }
+
+  return out.join('\n');
+}
+
+export function createDefaultChapterDrafts(
+  degree: DegreeId,
+  track: DegreeTrack = 'science',
+  lang: DocumentLanguage = 'fa',
+  subjectFa = '',
+  titleFa = '',
+): ThesisChapterDraft[] {
+  const specs = getChaptersForProfile(degree, track);
+  return specs.map((spec, idx) => {
+    if (lang === 'en') {
+      if (idx === 0) {
+        return {
+          ...spec,
+          body: `## Problem Statement\nThis chapter introduces the research problem and motivation in ${subjectFa || 'the target domain'}.\n\n## Sample Equation\n$$\n\\mathcal{L}(\\theta) = \\frac{1}{N} \\sum_{i=1}^{N} \\ell(f_{\\theta}(x_i), y_i) + \\lambda \\|\\theta\\|_2^2\n$$\n\n## Objectives\n- Define a clear methodology and baseline.\n- Evaluate results quantitatively and qualitatively @cite[Amintoosi09precise].`,
+        };
+      }
+      if (idx === 1) {
+        return {
+          ...spec,
+          body: `## Related Work\nSummarize prior literature and compare key approaches in Table 2-1 @cite[Gonzalez02book].\n\n[[table:Comparison of Baseline and Proposed Methods]]\nMethod\tAccuracy (%)\tComplexity\nBaseline Model\t86.4\tO(n log n)\nProposed Method\t92.1\tO(n)\n[[/table]]`,
+        };
+      }
+      if (idx === 2) {
+        return {
+          ...spec,
+          body: `## Methodology and Architecture\nDescribe your system design or experimental setup here.\n\n![Sample System Diagram](media:sample-lion)`,
+        };
+      }
+      return {
+        ...spec,
+        body: `## Findings and Discussion\nWrite your evaluation, discussion, and future directions for this chapter.`,
+      };
+    }
+
+    if (idx === 0) {
+      return {
+        ...spec,
+        body: `## مقدمه و بیان مسئله\nاین پژوهش در رشتهٔ ${subjectFa || 'مربوطه'} با موضوع «${titleFa || 'عنوان پایان‌نامه'}» تدوین شده است. تمامی بخش‌ها، فرمول‌ها، جدول‌ها و تصاویر این فصل مستقیماً از ویرایشگر آنلاین به فایل نهایی Word و LaTeX منتقل می‌شوند @cite[Khalighi87xepersian].\n\n## اهمیت و اهداف پژوهش\n- تبیین دقیق مسئله و شناسایی خلأهای پژوهشی موجود.\n- ارائهٔ روش‌شناسی یا الگوی پیشنهادی قابل ارزیابی.\n- بررسی و تحلیل نتایج به دست آمده در مقایسه با روش‌های مرجع @cite[Amintoosi09precise].\n\n## نمونه فرمول ریاضی و واژه‌نامه\nبرای درج اصطلاح تخصصی در واژه‌نامه انتهای پایان‌نامه می‌توانید از واژهٔ @gls[Optimization] استفاده کنید. یک نمونه رابطهٔ ریاضی در زیر آمده است:\n\n$$\n\\mathcal{L}(\\theta) = \\frac{1}{N} \\sum_{i=1}^{N} \\ell\\left(f_{\\theta}(x_i), y_i\\right) + \\lambda \\|\\theta\\|_2^2\n$$`,
+      };
+    }
+    if (idx === 1) {
+      return {
+        ...spec,
+        body: `## پیشینهٔ پژوهش و مبانی نظری\nدر این فصل پژوهش‌های پیشین بررسی و مقایسه می‌شوند @cite[Baker02limits]. نمونه‌ای از درج جدول خودکار در زیر قرار دارد:\n\n[[table:مقایسهٔ عملکرد روش‌های مرجع و پیشنهادی]]\nروش\tدقت (درصد)\tزمان اجرا\nروش پایه\t۸۶.۴\t۱۲.۳ ثانیه\nروش پیشنهادی\t۹۲.۱\t۷.۸ ثانیه\n[[/table]]`,
+      };
+    }
+    if (idx === 2) {
+      return {
+        ...spec,
+        body: `## طراحی و پیاده‌سازی\nدر این بخش می‌توانید تصاویر، نمودارها و معماری پژوهش خود را با یک کلیک اضافه کنید:\n\n![نمونهٔ تصویر و نمودار پژوهشی](media:sample-lion)`,
+      };
+    }
+    return {
+      ...spec,
+      body: `## تحلیل نتایج و جمع‌بندی\nیافته‌های کلیدی، محدودیت‌ها و پیشنهادها برای پژوهش‌های آینده را در این فصل بنویسید @cite[Gonzalez02book].`,
+    };
+  });
+}
+
+export function resolveChapterDrafts(input: ThesisFormInput): ThesisChapterDraft[] {
+  if (input.chapterDrafts && input.chapterDrafts.length > 0) {
+    return input.chapterDrafts;
+  }
+  const faculty = getFacultyProfile(input.facultyId);
+  return createDefaultChapterDrafts(
+    input.degree,
+    faculty?.degreeTrack ?? 'science',
+    input.mainLanguage,
+    input.subjectFa,
+    input.titleFa,
+  );
+}

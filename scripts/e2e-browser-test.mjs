@@ -241,9 +241,15 @@ try {
   await new Promise((r) => setTimeout(r, 300));
   console.log('Step 5 Preview verified.');
 
-  // Step 6: Generate ZIP
+  // Step 6: Verify Word (.docx), ZIP (.zip), and Online Studio entry buttons, then generate ZIP & test Studio
+  const body6Init = await cdp.eval('document.body.innerText');
+  assert.ok(body6Init.includes('دانلود فایل Word (.docx)'), 'Step 6 shows Word (.docx) export option');
+  assert.ok(body6Init.includes('ساخت قالب پایان‌نامه (.zip)'), 'Step 6 shows ZIP export option');
+  assert.ok(body6Init.includes('ورود به ویرایشگر آنلاین و PDF'), 'Step 6 shows Online Studio option');
+
   await cdp.eval(`(() => {
-    const genBtn = [...document.querySelectorAll('main button')].find(b => b.innerText.trim() === 'ساخت قالب پایان‌نامه');
+    const genBtn = [...document.querySelectorAll('main button')].find(b => b.innerText.includes('ساخت قالب پایان‌نامه (.zip)'));
+    if (!genBtn) throw new Error('Missing ZIP generate button');
     genBtn.click();
   })()`);
 
@@ -265,7 +271,93 @@ try {
   }
   assert.ok(generatedOk, 'ZIP generation did not complete in time');
   await cdp.screenshot('05-generate-desktop.png');
-  console.log('Step 6 ZIP generation verified.');
+  console.log('Step 6 ZIP + Word options verified.');
+
+  // Enter Online Thesis Studio, insert Math + Chart + Table, verify KaTeX, UT logo & live ToC/LoF/LoT
+  await cdp.eval(`(() => {
+    const studioBtn = [...document.querySelectorAll('main button')].find(b => b.innerText.includes('ورود به ویرایشگر آنلاین و PDF'));
+    if (!studioBtn) throw new Error('Missing Studio button');
+    studioBtn.click();
+  })()`);
+
+  let studioReady = false;
+  for (let i = 0; i < 40; i++) {
+    const t = await cdp.eval('document.body.innerText');
+    if (t.includes('استودیو نگارش آنلاین پایان‌نامه')) {
+      studioReady = true;
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.ok(studioReady, 'Online Thesis Studio should load');
+
+  // Open MathModal and insert formula
+  await cdp.eval(`(() => {
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('فرمول ریاضی'));
+    if (!btn) throw new Error('Missing Math button');
+    btn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 250));
+  await cdp.eval(`(() => {
+    const insertBtn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'درج فرمول در متن');
+    if (!insertBtn) throw new Error('Missing Math insert button');
+    insertBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 250));
+
+  // Open ChartModal and insert chart
+  await cdp.eval(`(() => {
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('ساخت نمودار'));
+    if (!btn) throw new Error('Missing Chart button');
+    btn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 300));
+  await cdp.eval(`(() => {
+    const insertBtn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'تبدیل به تصویر و درج در فصل');
+    if (!insertBtn) throw new Error('Missing Chart insert button');
+    insertBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 300));
+
+  // Open TableModal and insert table
+  await cdp.eval(`(() => {
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('درج جدول'));
+    if (!btn) throw new Error('Missing Table button');
+    btn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  await cdp.eval(`(() => {
+    const insertBtn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'درج جدول در فصل');
+    if (!insertBtn) throw new Error('Missing Table insert button');
+    insertBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 350));
+
+  const studioAssertions = await cdp.eval(`(() => {
+    const text = document.body.innerText;
+    const hasLogo = [...document.querySelectorAll('img')].some(img => img.src.includes('logo.png') && img.complete && img.naturalWidth > 0);
+    const hasKatex = document.querySelectorAll('.katex').length > 0;
+    return {
+      hasLogo,
+      hasKatex,
+      hasToc: text.includes('فهرست مطالب'),
+      hasLof: text.includes('فهرست اشکال'),
+      hasLot: text.includes('فهرست جداول'),
+    };
+  })()`);
+  assert.ok(studioAssertions.hasLogo, 'Live Studio preview should display loaded UT logo');
+  assert.ok(studioAssertions.hasKatex, 'Live Studio preview should render KaTeX formulas');
+  assert.ok(studioAssertions.hasToc && studioAssertions.hasLof && studioAssertions.hasLot, 'Live Studio preview should generate ToC/LoF/LoT');
+  await cdp.screenshot('09-online-studio.png');
+  console.log('Online Thesis Studio (Math, Chart, Table, KaTeX, UT logo, ToC/LoF/LoT) verified.');
+
+  // Return to Step 6 and go to Step 7 Getting Started
+  await cdp.eval(`(() => {
+    const backBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('بازگشت به مشخصات'));
+    if (!backBtn) throw new Error('Missing back to wizard button');
+    backBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 250));
 
   // Step 7: Getting Started
   await cdp.eval(`(() => {

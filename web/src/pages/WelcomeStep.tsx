@@ -1,14 +1,15 @@
-import { ArrowLeft, ArrowRight, FileCheck2, FolderArchive, Sparkles, Upload } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FileCheck2, FolderArchive, PenTool, Sparkles, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { UiLanguage } from '../hooks/useThesisWizard';
 
 interface WelcomeStepProps {
   uiLang: UiLanguage;
   onStart: () => void;
+  onOpenStudio: () => void;
   onImportJson: (jsonText: string) => void;
 }
 
-export function WelcomeStep({ uiLang, onStart, onImportJson }: WelcomeStepProps) {
+export function WelcomeStep({ uiLang, onStart, onOpenStudio, onImportJson }: WelcomeStepProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importError, setImportError] = useState<string | null>(null);
 
@@ -58,6 +59,15 @@ export function WelcomeStep({ uiLang, onStart, onImportJson }: WelcomeStepProps)
           >
             <span>{uiLang === 'fa' ? 'شروع ساخت پایان‌نامه' : 'Start Building Thesis'}</span>
             {uiLang === 'fa' ? <ArrowLeft className="h-5 w-5" /> : <ArrowRight className="h-5 w-5" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenStudio}
+            className="inline-flex items-center gap-2 rounded-xl border border-sky-300/40 bg-sky-500/20 px-4 py-3.5 text-sm font-bold text-sky-100 transition hover:bg-sky-500/30"
+          >
+            <PenTool className="h-4 w-4" />
+            <span>{uiLang === 'fa' ? 'ویرایشگر آنلاین و خروجی Word/PDF' : 'Online Editor & Word/PDF'}</span>
           </button>
 
           <button

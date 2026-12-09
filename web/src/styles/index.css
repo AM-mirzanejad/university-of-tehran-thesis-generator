@@ -2,6 +2,7 @@
 @import "@fontsource/vazirmatn/500.css";
 @import "@fontsource/vazirmatn/700.css";
 @import "@fontsource/vazirmatn/800.css";
+@import "katex/dist/katex.min.css";
 @import "tailwindcss";
 
 @layer base {
@@ -20,4 +21,30 @@
 
 .a4-preview-sheet {
   aspect-ratio: 210 / 297;
+}
+
+@page {
+  size: A4;
+  margin: 22mm 20mm;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-document-root {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
+  .print-page-break {
+    page-break-after: always;
+    break-after: page;
+  }
 }

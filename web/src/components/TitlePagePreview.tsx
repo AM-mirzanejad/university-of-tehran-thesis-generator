@@ -50,9 +50,11 @@ export function TitlePagePreview({ form, uiLang }: TitlePagePreviewProps) {
         {tab === 'fa' ? (
           <div dir="rtl" className="flex h-full flex-col justify-between text-center text-slate-900">
             <div className="space-y-1.5">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-dashed border-slate-300 bg-slate-50 text-[10px] text-slate-500">
-                آرم دانشگاه در LaTeX
-              </div>
+              <img
+                src="./assets/img/logo.png"
+                alt="آرم دانشگاه تهران"
+                className="mx-auto h-16 w-auto object-contain"
+              />
               <div className="text-xs font-bold">دانشگاه تهران</div>
               {form.collegeFa && <div className="text-[11px] font-semibold text-slate-700">{form.collegeFa}</div>}
               <div className="text-xs font-bold">{facultyFa}</div>
@@ -115,9 +117,11 @@ export function TitlePagePreview({ form, uiLang }: TitlePagePreviewProps) {
         ) : (
           <div dir="ltr" className="flex h-full flex-col justify-between text-center text-slate-900">
             <div className="space-y-1">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-dashed border-slate-300 bg-slate-50 text-[10px] text-slate-500">
-                UT Logo in LaTeX
-              </div>
+              <img
+                src="./assets/img/logo-en.png"
+                alt="University of Tehran Logo"
+                className="mx-auto h-16 w-auto object-contain"
+              />
               <div className="text-xs font-bold">University of Tehran</div>
               {form.collegeEn && <div className="text-[11px] font-semibold text-slate-700">{form.collegeEn}</div>}
               <div className="text-xs font-bold">{facultyEn}</div>
