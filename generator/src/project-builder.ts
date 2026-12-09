@@ -1,0 +1,76 @@
+import { getDegreeProfile, UNIVERSITY_CONFIG } from './profiles.js';
+import {
+  renderCommandsTex,
+  renderEnTitleTex,
+  renderFaTitleTex,
+  renderMainTex,
+  renderProjectReadme,
+  renderSampleAppendix,
+  renderSampleChapter,
+  renderThesisPreambleTex,
+} from './latex-renderer.js';
+import type { AssetBundle, ThesisFormInput, VirtualFileMap } from './types.js';
+
+export function getRequiredFontsForProfile(fontProfileId: ThesisFormInput['fontProfile']): string[] {
+  const profile = UNIVERSITY_CONFIG.fontProfiles.find((f) => f.id === fontProfileId) ?? UNIVERSITY_CONFIG.fontProfiles[0];
+  return profile.fonts;
+}
+
+export function buildThesisProject(input: ThesisFormInput, assets: AssetBundle): VirtualFileMap {
+  const degree = getDegreeProfile(input.degree);
+  const files: VirtualFileMap = {};
+
+  // Root files
+  files['main.tex'] = renderMainTex(input);
+  files['README.md'] = renderProjectReadme(input);
+  files['latexmkrc'] = assets.latexmkrcText;
+  files['build.sh'] = assets.buildShText;
+  files['build.bat'] = assets.buildBatText;
+
+  // Core LaTeX class and settings
+  files['tex/tehran-thesis.cls'] = assets.coreClassText;
+  files['tex/commands.tex'] = renderCommandsTex(input);
+  files['tex/faTitle.tex'] = renderFaTitleTex(input);
+  files['tex/enTitle.tex'] = renderEnTitleTex(input);
+  files['tex/thesis_preamble.tex'] = renderThesisPreambleTex(input);
+  files['tex/MyReferences.bib'] = assets.referencesBibText;
+
+  if (input.includeGlossaries || input.includeAcronyms) {
+    files['tex/glossaries-settings.tex'] = assets.glossariesSettingsText;
+    files['tex/words.tex'] = assets.wordsTexText;
+    files['tex/acronyms.tex'] = assets.acronymsTexText;
+  }
+
+  // Degree-specific chapters
+  degree.chapters.forEach((chapter, index) => {
+    const title = input.mainLanguage === 'en' ? chapter.titleEn : chapter.titleFa;
+    files[`tex/${chapter.id}.tex`] = renderSampleChapter(index, title, input);
+  });
+
+  // Appendices
+  if (input.includeAppendices) {
+    files['tex/appendix1.tex'] = renderSampleAppendix(1, input);
+    files['tex/appendix2.tex'] = renderSampleAppendix(2, input);
+    files['tex/appendix3.tex'] = renderSampleAppendix(3, input);
+  }
+
+  // Sample code
+  if (input.includeCodeListings) {
+    files['code/MatlabExample.m'] = assets.matlabExampleText;
+  }
+
+  // Binary assets (required fonts + essential images)
+  const neededFonts = new Set(getRequiredFontsForProfile(input.fontProfile));
+  for (const [relPath, bytes] of Object.entries(assets.binaryFiles)) {
+    if (relPath.startsWith('font/')) {
+      const fontName = relPath.slice('font/'.length);
+      if (neededFonts.has(fontName)) {
+        files[relPath] = bytes;
+      }
+    } else {
+      files[relPath] = bytes;
+    }
+  }
+
+  return files;
+}

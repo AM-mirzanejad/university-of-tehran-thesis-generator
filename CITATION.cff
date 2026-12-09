@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: "Tehran Thesis — Community Edition (Automated University of Tehran Thesis Platform)"
+message: "If you use this software or thesis template in your academic work, please cite it using the metadata below."
+type: software
+authors:
+  - name: "Tehran Thesis — Community Edition Contributors"
+  - family-names: "Moradi"
+    given-names: "Matin"
+  - family-names: "Safari"
+    given-names: "Hadi"
+  - family-names: "Momken"
+    given-names: "Sina"
+repository-code: "https://github.com/CVL-UT/Tehran-Thesis-FNST"
+license: GPL-3.0
+version: "2.0.0"
+date-released: "2026-12-10"
+keywords:
+  - "University of Tehran"
+  - "LaTeX"
+  - "XePersian"
+  - "Thesis Template"
+  - "Persian Typesetting"

@@ -1,0 +1,20 @@
+{
+  "id": "management",
+  "nameFa": "دانشکدگان مدیریت",
+  "collegeFa": "",
+  "displayNameFa": "دانشکدگان مدیریت",
+  "displayNameFa": "دانشکدگان مدیریت",
+  "nameEn": "College of Management",
+  "collegeEn": "",
+  "officialUrl": "https://management.ut.ac.ir",
+  "defaultDepartmentFa": "گروه مدیریت فناوری اطلاعات",
+  "defaultDepartmentEn": "Department of Information Technology Management",
+  "defaultSubjectFa": "مدیریت فناوری اطلاعات",
+  "defaultSubjectEn": "Information Technology Management",
+  "defaultFieldFa": "کسب‌وکار هوشمند",
+  "defaultFieldEn": "Business Intelligence",
+  "recommendedMarginProfile": "ut-parsa",
+  "recommendedCitationStyle": "plainnat-fa",
+  "verificationStatus": "pending_faculty_verification",
+  "notesFa": "پروفیل پیشنهادی با سبک ارجاع نویسنده-سال؛ تطابق دقیق با آخرین فرمت دانشکدگان مدیریت بر عهده دانشجو است."
+}

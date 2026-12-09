@@ -1,0 +1,76 @@
+name: CI Validation
+
+on:
+  push:
+    branches: [ "master", "main", "modernization/2026" ]
+  pull_request:
+    branches: [ "master", "main", "modernization/2026" ]
+  workflow_dispatch:
+
+jobs:
+  test-and-build-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install, test, and build generator
+        working-directory: generator
+        run: |
+          npm install
+          npm test
+          npm run build
+
+      - name: Sync web assets and build static site
+        run: |
+          node scripts/sync-web-assets.mjs
+          cd web
+          npm install
+          npm run build
+
+      - name: Upload web build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tehran-thesis-web-dist
+          path: web/dist
+
+  compile-generated-theses:
+    needs: test-and-build-web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build generator
+        working-directory: generator
+        run: |
+          npm install
+          npm run build
+
+      - name: Compile BSc, MSc, and PhD samples with XeLaTeX
+        uses: xu-cheng/texlive-action/full@v1
+        with:
+          run: |
+            ln -sf /opt/texlive/texdir/texmf-dist/scripts/xindy/xindy.pl /opt/texlive/texdir/bin/x86_64-linuxmusl/xindy
+            ln -sf /opt/texlive/texdir/texmf-dist/scripts/xindy/texindy.pl /opt/texlive/texdir/bin/x86_64-linuxmusl/texindy
+            wget https://sourceforge.net/projects/xindy/files/xindy-source-components/2.4/xindy-kernel-3.0.tar.gz
+            tar xf xindy-kernel-3.0.tar.gz
+            cd xindy-kernel-3.0/src
+            apk add make nodejs poppler-utils
+            apk add clisp --repository=http://dl-cdn.alpinelinux.org/alpine/edge/community
+            make
+            cp -f xindy.mem /opt/texlive/texdir/bin/x86_64-linuxmusl/
+            cd ../../
+            node scripts/build-samples.mjs
+
+      - name: Upload compiled sample PDFs
+        uses: actions/upload-artifact@v4
+        with:
+          name: sample-theses-pdfs
+          path: samples/*.pdf

@@ -1,0 +1,41 @@
+{
+  "id": "phd",
+  "classOption": "phd",
+  "labelFa": "دکتری",
+  "labelEn": "Doctoral Degree (PhD)",
+  "projectLabelFa": "رساله",
+  "fullWorkTitleFa": "رسالهٔ دکتری",
+  "latinDegreeText": "Doctor of Philosophy",
+  "latinWorkType": "Dissertation",
+  "latinStatementPrefix": "A Dissertation Submitted for the Degree of",
+  "descriptionFa": "مناسب رساله دکتری با پشتیبانی از هیأت داوران کامل (داوران داخلی و مدعو متعدد)، بخش دستاوردهای علمی و مقالات مستخرج از رساله و ۶ فصل پژوهشی.",
+  "coverColorRecommendationFa": "سرمه‌ای با چاپ زرکوب (طبق راهنمای کتابخانه مرکزی) یا مشکی در برخی دانشکدگان و آیین‌نامه‌های قدیمی‌تر.",
+  "verificationStatus": "verified_with_faculty_notes",
+  "verificationNoteFa": "ساختار کلی رساله و داوران متعدد مطابق شیوه‌نامه پارسا است؛ درج صفحه مستقل «مقالات مستخرج از رساله» در برخی دانشکده‌ها الزامی و در برخی اختیاری است.",
+  "features": {
+    "hasCoverPage": true,
+    "hasBesmPage": true,
+    "hasTitlePage": true,
+    "hasApprovalPage": true,
+    "approvalTitleFa": "گواهی دفاع از رسالهٔ دکتری",
+    "hasGraduateDeputy": true,
+    "hasExternalJudge": true,
+    "hasSecondInternalJudge": true,
+    "hasSecondExternalJudge": true,
+    "hasOriginalityPage": true,
+    "hasCopyrightPage": true,
+    "hasPublicationsPage": true,
+    "hasDedicationDefault": true,
+    "hasAcknowledgementDefault": true,
+    "defaultChapterCount": 6,
+    "recommendedAbstractWordsMax": 300
+  },
+  "chapters": [
+    { "id": "chapter1", "titleFa": "مقدمه و چارچوب پژوهش", "titleEn": "Introduction and Research Framework" },
+    { "id": "chapter2", "titleFa": "مروری بر ادبیات و مبانی نظری", "titleEn": "Literature Review and Theoretical Foundations" },
+    { "id": "chapter3", "titleFa": "روش‌شناسی و مدل پیشنهادی", "titleEn": "Methodology and Proposed Approach" },
+    { "id": "chapter4", "titleFa": "طراحی آزمایش‌ها و پیاده‌سازی", "titleEn": "Experimental Design and Implementation" },
+    { "id": "chapter5", "titleFa": "ارزیابی جامع و تحلیل یافته‌ها", "titleEn": "Comprehensive Evaluation and Analysis" },
+    { "id": "chapter6", "titleFa": "جمع‌بندی، نوآوری‌ها و چشم‌انداز آتی", "titleEn": "Conclusion, Contributions, and Future Work" }
+  ]
+}

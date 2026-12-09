@@ -1,0 +1,40 @@
+{
+  "id": "msc",
+  "classOption": "msc",
+  "labelFa": "کارشناسی ارشد",
+  "labelEn": "Master's Degree (MSc)",
+  "projectLabelFa": "پایان‌نامه",
+  "fullWorkTitleFa": "پایان‌نامهٔ کارشناسی ارشد",
+  "latinDegreeText": "Master of Science",
+  "latinWorkType": "Thesis",
+  "latinStatementPrefix": "A Thesis Submitted for the Degree of",
+  "descriptionFa": "منطبق با ساختار رایج شیوه‌نامه پارسا دانشگاه تهران: شامل گواهی هیأت داوران، اصالت اثر، حق مالکیت دانشگاه، ۵ فصل کامل، مراجع و واژه‌نامه‌ها.",
+  "coverColorRecommendationFa": "زرشکی با چاپ زرکوب (طبق دستورالعمل عمومی کتابخانه مرکزی دانشگاه تهران؛ در برخی دانشکدگان مانند هنرهای زیبا رنگ بسته به رشته متفاوت است).",
+  "verificationStatus": "verified",
+  "verificationNoteFa": "ترتیب صفحات مقدماتی، حروف ابجد مقدماتی، اعداد فارسی بدنه، محدودیت چکیده ۳۰۰ واژه و گواهی هیأت داوران بر اساس منابع رسمی دانشگاه تهران تأیید شده است.",
+  "features": {
+    "hasCoverPage": true,
+    "hasBesmPage": true,
+    "hasTitlePage": true,
+    "hasApprovalPage": true,
+    "approvalTitleFa": "گواهی دفاع از پایان‌نامهٔ کارشناسی ارشد",
+    "hasGraduateDeputy": true,
+    "hasExternalJudge": true,
+    "hasSecondInternalJudge": false,
+    "hasSecondExternalJudge": false,
+    "hasOriginalityPage": true,
+    "hasCopyrightPage": true,
+    "hasPublicationsPage": false,
+    "hasDedicationDefault": true,
+    "hasAcknowledgementDefault": true,
+    "defaultChapterCount": 5,
+    "recommendedAbstractWordsMax": 300
+  },
+  "chapters": [
+    { "id": "chapter1", "titleFa": "مقدمه", "titleEn": "Introduction" },
+    { "id": "chapter2", "titleFa": "مروری بر مطالعات انجام‌شده", "titleEn": "Literature Review" },
+    { "id": "chapter3", "titleFa": "روش‌شناسی پژوهش", "titleEn": "Methodology" },
+    { "id": "chapter4", "titleFa": "نتایج و تحلیل یافته‌ها", "titleEn": "Results and Analysis" },
+    { "id": "chapter5", "titleFa": "بحث، نتیجه‌گیری و پیشنهادها", "titleEn": "Discussion and Conclusion" }
+  ]
+}

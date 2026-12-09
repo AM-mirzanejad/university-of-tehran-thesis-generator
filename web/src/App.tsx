@@ -1,0 +1,185 @@
+import { Globe, GraduationCap } from 'lucide-react';
+import { useState } from 'react';
+import { UNIVERSITY_CONFIG } from '@generator/index';
+import { StepIndicator } from './components/StepIndicator';
+import { useThesisWizard } from './hooks/useThesisWizard';
+import { ConfigStep } from './pages/ConfigStep';
+import { DegreeStep } from './pages/DegreeStep';
+import { GenerateStep } from './pages/GenerateStep';
+import { GettingStartedStep } from './pages/GettingStartedStep';
+import { InfoStep } from './pages/InfoStep';
+import { PreviewStep } from './pages/PreviewStep';
+import { WelcomeStep } from './pages/WelcomeStep';
+
+export function App() {
+  const {
+    step,
+    setStep,
+    uiLang,
+    setUiLang,
+    form,
+    updateField,
+    selectDegree,
+    selectFaculty,
+    resetForm,
+    importJsonConfig,
+    exportJsonConfig,
+  } = useThesisWizard();
+
+  const [maxVisitedStep, setMaxVisitedStep] = useState<number>(1);
+  const [lastZipBlob, setLastZipBlob] = useState<Blob | null>(null);
+  const [lastZipName, setLastZipName] = useState<string>('tehran-thesis-project.zip');
+
+  const goToStep = (next: number) => {
+    setStep(next);
+    setMaxVisitedStep((prev) => Math.max(prev, next));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      {/* Header */}
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <button
+            type="button"
+            onClick={() => goToStep(1)}
+            className="flex items-center gap-2.5 text-start focus:outline-none"
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-sky-300 shadow-xs">
+              <GraduationCap className="h-5 w-5" />
+            </div>
+            <div>
+              <span className="block text-sm font-extrabold text-slate-900 sm:text-base">
+                {uiLang === 'fa' ? 'تهران تز — نسخهٔ جامعه کاربری' : 'Tehran Thesis — Community Edition'}
+              </span>
+              <span className="block text-[11px] text-slate-500">
+                {uiLang === 'fa' ? 'سامانه ساخت قالب پایان‌نامه دانشگاه تهران' : 'UT Thesis Template Generator'}
+              </span>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setUiLang((l) => (l === 'fa' ? 'en' : 'fa'))}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              title="تغییر زبان رابط کاربری"
+            >
+              <Globe className="h-3.5 w-3.5 text-slate-500" />
+              <span>{uiLang === 'fa' ? 'EN' : 'فا'}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8 space-y-6">
+        <StepIndicator
+          currentStep={step}
+          maxVisitedStep={maxVisitedStep}
+          uiLang={uiLang}
+          onSelectStep={(s) => goToStep(s)}
+        />
+
+        {step === 1 && (
+          <WelcomeStep
+            uiLang={uiLang}
+            onStart={() => goToStep(2)}
+            onImportJson={(txt) => importJsonConfig(txt)}
+          />
+        )}
+
+        {step === 2 && (
+          <DegreeStep
+            selectedDegree={form.degree}
+            uiLang={uiLang}
+            onSelect={selectDegree}
+            onBack={() => goToStep(1)}
+            onNext={() => goToStep(3)}
+          />
+        )}
+
+        {step === 3 && (
+          <InfoStep
+            form={form}
+            uiLang={uiLang}
+            onChange={updateField}
+            onSelectFaculty={selectFaculty}
+            onBack={() => goToStep(2)}
+            onNext={() => goToStep(4)}
+          />
+        )}
+
+        {step === 4 && (
+          <ConfigStep
+            form={form}
+            uiLang={uiLang}
+            onChange={updateField}
+            onBack={() => goToStep(3)}
+            onNext={() => goToStep(5)}
+          />
+        )}
+
+        {step === 5 && (
+          <PreviewStep
+            form={form}
+            uiLang={uiLang}
+            onEditStep={(s) => goToStep(s)}
+            onExportJson={exportJsonConfig}
+            onBack={() => goToStep(4)}
+            onNext={() => goToStep(6)}
+          />
+        )}
+
+        {step === 6 && (
+          <GenerateStep
+            form={form}
+            uiLang={uiLang}
+            onGenerated={(_files, blob, name) => {
+              setLastZipBlob(blob);
+              setLastZipName(name);
+            }}
+            onBack={() => goToStep(5)}
+            onNext={() => goToStep(7)}
+          />
+        )}
+
+        {step === 7 && (
+          <GettingStartedStep
+            form={form}
+            uiLang={uiLang}
+            zipBlob={lastZipBlob}
+            zipFileName={lastZipName}
+            onExportJson={exportJsonConfig}
+            onReset={() => {
+              resetForm();
+              setMaxVisitedStep(1);
+              goToStep(1);
+            }}
+            onBack={() => goToStep(6)}
+          />
+        )}
+      </main>
+
+      {/* Footer */}
+      <footer className="border-t border-slate-200 bg-white py-5 text-xs text-slate-600">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 space-y-2">
+          <p className="leading-5">{uiLang === 'fa' ? UNIVERSITY_CONFIG.disclaimerFa : UNIVERSITY_CONFIG.disclaimerEn}</p>
+          <p className="text-[11px] text-slate-500">
+            مجوز نرم‌افزار: GNU GPL-3.0 | مبتنی بر مخزن بالادستی{' '}
+            <a
+              href="https://github.com/CVL-UT/Tehran-Thesis-FNST"
+              target="_blank"
+              rel="noreferrer"
+              className="underline hover:text-slate-800"
+            >
+              CVL-UT/Tehran-Thesis-FNST
+            </a>
+          </p>
+        </div>
+      </footer>
+    </div>
+  );
+}
+export default App;

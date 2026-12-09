@@ -212,3 +212,12 @@ Temporary Items
 
 # KDE directory preferences
 .directory
+
+## Node / Web App build artifacts
+node_modules/
+generator/dist/
+web/dist/
+web/public/assets/
+
+## Allow sample compiled PDFs in samples/
+!samples/*.pdf

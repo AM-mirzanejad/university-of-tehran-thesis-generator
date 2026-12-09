@@ -1,0 +1,91 @@
+{
+  "id": "ut",
+  "nameFa": "دانشگاه تهران",
+  "nameEn": "University of Tehran",
+  "disclaimerFa": "سامانه تهران تز (نسخه جامعه کاربری) یک پروژه مستقل و متن‌باز است و تاییدیه رسمی دانشگاه تهران را ندارد. تطابق نهایی با آیین‌نامه دانشکده باید توسط دانشجو با واحد آموزش/پژوهش دانشکده بررسی شود.",
+  "disclaimerEn": "Tehran Thesis — Community Edition is an independent open-source project and is not officially endorsed by the University of Tehran. Final compliance must be confirmed with the student's faculty.",
+  "fontProfiles": [
+    {
+      "id": "irfonts",
+      "nameFa": "فونت استاندارد IRFonts (پیشنهادی)",
+      "descriptionFa": "شامل IRLotusICEE برای متن، IRTitr برای عناوین و Liberation Serif برای متون انگلیسی. حجم کم و سازگاری کامل با Overleaf و سیستم‌های مختلف.",
+      "classOption": "irfonts",
+      "fonts": ["IRLotusICEE.ttf", "IRLotusICEE_Bold.ttf", "IRLotusICEE_Iranic.ttf", "IRLotusICEE_BoldIranic.ttf", "IRTitr.ttf", "LiberationSerif-Regular.ttf", "LiberationSerif-Bold.ttf", "LiberationSerif-Italic.ttf", "LiberationSerif-BoldItalic.ttf"],
+      "license": "SCICT IRFonts (آزادسازی تحت SIL OFL توسط سازمان فناوری اطلاعات ایران) و Liberation (SIL OFL 1.1)",
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "xseries2",
+      "nameFa": "فونت X Series 2 (XB Niloofar + Junicode)",
+      "descriptionFa": "شامل XB Niloofar برای متن، XB Titre برای عناوین و Junicode برای متون انگلیسی. خوانایی بالا برای متون طولانی و فرمول‌های ریاضی.",
+      "classOption": "",
+      "fonts": ["XB Niloofar.ttf", "XB NiloofarBd.ttf", "XB NiloofarIt.ttf", "XB NiloofarBdIt.ttf", "XB Titre.ttf", "XB TitreIt.ttf", "XB Titre Shadow.ttf", "XB Titre ShadowIt.ttf", "Junicode.ttf", "Junicode-Bold.ttf", "Junicode-Italic.ttf", "Junicode-BoldItalic.ttf"],
+      "license": "SIL OFL 1.1 (XB Niloofar, Junicode) و GPL (XB Titre)",
+      "verificationStatus": "verified"
+    }
+  ],
+  "marginProfiles": [
+    {
+      "id": "ut-parsa",
+      "nameFa": "استاندارد شیوه‌نامه پارسا / کتابخانه مرکزی",
+      "descriptionFa": "بالا: ۳۰ میلی‌متر، پایین: ۲۵ میلی‌متر، داخل (سمت صحافی): ۳۵ میلی‌متر، بیرون: ۲۵ میلی‌متر",
+      "top": "30mm",
+      "bottom": "25mm",
+      "inner": "35mm",
+      "outer": "25mm",
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "fnst-legacy",
+      "nameFa": "حاشیه پیش‌فرض کلاس اصلی تهران-تز (FNST)",
+      "descriptionFa": "بالا: ۴۰ میلی‌متر، پایین: ۴۰ میلی‌متر، داخل (سمت صحافی): ۳۵ میلی‌متر، بیرون: ۲۵ میلی‌متر",
+      "top": "40mm",
+      "bottom": "40mm",
+      "inner": "35mm",
+      "outer": "25mm",
+      "verificationStatus": "verified"
+    }
+  ],
+  "citationStyles": [
+    {
+      "id": "plain-fa",
+      "nameFa": "عددی استاندارد (plain-fa) — پیش‌فرض",
+      "descriptionFa": "ارجاع با شماره [۱] و مرتب‌سازی الفبایی مراجع فارسی و لاتین.",
+      "useNatbib": false,
+      "bibStyle": "plain-fa",
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "ieeetr-fa",
+      "nameFa": "عددی به ترتیب ارجاع (ieeetr-fa)",
+      "descriptionFa": "مناسب رشته‌های مهندسی؛ شماره‌گذاری بر اساس ترتیب ظاهر شدن در متن.",
+      "useNatbib": false,
+      "bibStyle": "ieeetr-fa",
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "plainnat-fa",
+      "nameFa": "نویسنده–سال استاندارد (plainnat-fa)",
+      "descriptionFa": "مناسب علوم پایه و میان‌رشته‌ای با پشتیبانی از دستورهای citep و citelatin.",
+      "useNatbib": true,
+      "bibStyle": "plainnat-fa",
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "chicago-fa",
+      "nameFa": "شیکاگو نویسنده–سال (chicago-fa)",
+      "descriptionFa": "سبک شیکاگو فارسی‌شده با پشتیبانی natbib.",
+      "useNatbib": true,
+      "bibStyle": "chicago-fa",
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "asa-fa",
+      "nameFa": "سبک ASA (asa-fa)",
+      "descriptionFa": "سبک انجمن جامعه‌شناسی آمریکا، رایج در برخی علوم انسانی و اجتماعی.",
+      "useNatbib": true,
+      "bibStyle": "asa-fa",
+      "verificationStatus": "verified"
+    }
+  ]
+}

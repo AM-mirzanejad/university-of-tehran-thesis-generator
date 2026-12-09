@@ -1,0 +1,284 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const OUT_DIR = path.resolve('docs/screenshots');
+fs.mkdirSync(OUT_DIR, { recursive: true });
+
+const userDataDir = '/tmp/chrome-e2e-profile';
+fs.rmSync(userDataDir, { recursive: true, force: true });
+fs.mkdirSync(userDataDir, { recursive: true });
+
+const chrome = spawn(
+  'google-chrome',
+  [
+    '--headless=new',
+    '--no-sandbox',
+    '--disable-gpu',
+    '--remote-debugging-port=9229',
+    `--user-data-dir=${userDataDir}`,
+    '--window-size=1280,900',
+    'about:blank',
+  ],
+  { stdio: 'ignore' },
+);
+
+async function waitForCdp(url, retries = 30) {
+  for (let i = 0; i < retries; i++) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return res.json();
+    } catch {
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+  throw new Error('Chrome CDP did not become ready');
+}
+
+class CdpClient {
+  constructor(wsUrl) {
+    this.ws = new WebSocket(wsUrl);
+    this.id = 0;
+    this.pending = new Map();
+    this.consoleErrors = [];
+    this.pageErrors = [];
+  }
+
+  async connect() {
+    await new Promise((resolve, reject) => {
+      this.ws.addEventListener('open', resolve, { once: true });
+      this.ws.addEventListener('error', reject, { once: true });
+    });
+    this.ws.addEventListener('message', (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message));
+        else resolve(msg.result);
+      } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+        this.consoleErrors.push(JSON.stringify(msg.params.args));
+      } else if (msg.method === 'Runtime.exceptionThrown') {
+        this.pageErrors.push(JSON.stringify(msg.params.exceptionDetails));
+      }
+    });
+    await this.send('Page.enable');
+    await this.send('Runtime.enable');
+    await this.send('DOM.enable');
+  }
+
+  send(method, params = {}) {
+    const id = ++this.id;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async eval(expression) {
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (res.exceptionDetails) {
+      throw new Error(`Eval exception: ${JSON.stringify(res.exceptionDetails)}`);
+    }
+    return res.result?.value;
+  }
+
+  async screenshot(filename) {
+    const { data } = await this.send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(OUT_DIR, filename), Buffer.from(data, 'base64'));
+  }
+
+  close() {
+    this.ws.close();
+  }
+}
+
+try {
+  const targets = await waitForCdp('http://127.0.0.1:9229/json');
+  const pageTarget = targets.find((t) => t.type === 'page') ?? targets[0];
+  const cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
+  await cdp.connect();
+
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 1280,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  await cdp.send('Page.navigate', { url: 'http://127.0.0.1:4173/' });
+  await new Promise((r) => setTimeout(r, 1200));
+
+  // Step 1: Welcome
+  const dir = await cdp.eval('document.documentElement.dir');
+  assert.equal(dir, 'rtl', 'Expected dir="rtl" by default');
+  const body1 = await cdp.eval('document.body.innerText');
+  assert.ok(body1.includes('Tehran Thesis'), 'Welcome should show Tehran Thesis');
+  assert.ok(body1.includes('سامانه ساخت قالب پایان‌نامه دانشگاه تهران'), 'Welcome should show Persian subtitle');
+  assert.ok(body1.includes('شروع ساخت پایان‌نامه'), 'Welcome should show start button');
+  await cdp.screenshot('01-welcome-desktop.png');
+  console.log('Step 1 Welcome verified.');
+
+  // Click start
+  await cdp.eval(`(() => {
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('شروع ساخت پایان‌نامه'));
+    btn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 300));
+
+  // Step 2: Select Degree
+  const body2 = await cdp.eval('document.body.innerText');
+  assert.ok(body2.includes('کارشناسی') && body2.includes('کارشناسی ارشد') && body2.includes('دکتری'), 'All 3 degrees visible');
+  await cdp.screenshot('02-degree-desktop.png');
+  await cdp.eval(`(() => {
+    const mscBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('کارشناسی ارشد'));
+    mscBtn.click();
+    const nextBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('ادامه و ورود مشخصات'));
+    nextBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 300));
+  console.log('Step 2 Degree selection verified.');
+
+  // Step 3: Trigger validation error first, then fill form
+  await cdp.eval(`(() => {
+    const nextBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('ادامه و تنظیمات سند'));
+    nextBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const valErrText = await cdp.eval('document.body.innerText');
+  assert.ok(valErrText.includes('نام دانشجو به فارسی الزامی است'), 'Expected Persian required validation message');
+
+  // Fill fields via React-compatible native setter
+  await cdp.eval(`(() => {
+    const setVal = (placeholder, value) => {
+      const el = document.querySelector(\`input[placeholder="\${placeholder}"]\`);
+      if (!el) throw new Error('Missing input: ' + placeholder);
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(el, value);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    setVal('مثال: سارا', 'سارا');
+    setVal('مثال: احمدی', 'احمدی');
+    setVal('810101234', '810199123');
+    setVal('Sara', 'Sara');
+    setVal('Ahmadi', 'Ahmadi');
+    setVal('عنوان کامل پایان‌نامه یا پروژه به فارسی', 'تحلیل هوشمند داده‌های علمی در زبان فارسی');
+    setVal('Full English Title of Your Thesis', 'Intelligent Analysis of Persian Scientific Data');
+    setVal('مثال: دکتر حانیه نادری', 'دکتر علی رضایی');
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  await cdp.screenshot('03-info-desktop.png');
+
+  await cdp.eval(`(() => {
+    const nextBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('ادامه و تنظیمات سند'));
+    nextBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 300));
+  console.log('Step 3 Info & validation verified.');
+
+  // Step 4: Config + toggle Advanced
+  await cdp.eval(`(() => {
+    const advBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('تنظیمات پیشرفته'));
+    advBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const body4 = await cdp.eval('document.body.innerText');
+  assert.ok(body4.includes('داور مدعو'), 'Advanced settings expanded');
+  await cdp.eval(`(() => {
+    const nextBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('پیش‌نمایش و بازبینی'));
+    nextBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 300));
+  console.log('Step 4 Config verified.');
+
+  // Step 5: Preview
+  const body5 = await cdp.eval('document.body.innerText');
+  assert.ok(body5.includes('تمام اطلاعات ضروری کامل است'), 'Validation assistant should show success');
+  assert.ok(body5.includes('سارا احمدی'), 'Summary should show student name');
+  await cdp.screenshot('04-preview-desktop.png');
+  await cdp.eval(`(() => {
+    const enTab = [...document.querySelectorAll('button')].find(b => b.innerText.includes('English Title Page'));
+    enTab.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const previewEnText = await cdp.eval('document.body.innerText');
+  assert.ok(previewEnText.includes('Intelligent Analysis of Persian Scientific Data'), 'English title preview rendered');
+
+  await cdp.eval(`(() => {
+    const nextBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('تأیید و رفتن به ساخت پروژه'));
+    nextBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 300));
+  console.log('Step 5 Preview verified.');
+
+  // Step 6: Generate ZIP
+  await cdp.eval(`(() => {
+    const genBtn = [...document.querySelectorAll('main button')].find(b => b.innerText.trim() === 'ساخت قالب پایان‌نامه');
+    genBtn.click();
+  })()`);
+
+  let generatedOk = false;
+  for (let i = 0; i < 40; i++) {
+    const body6 = await cdp.eval('document.body.innerText');
+    if (body6.includes('فهرست فایل‌های بسته‌بندی‌شده')) {
+      assert.ok(body6.includes('main.tex'), 'ZIP list contains main.tex');
+      assert.ok(body6.includes('tex/tehran-thesis.cls'), 'ZIP list contains tehran-thesis.cls');
+      assert.ok(body6.includes('font/IRLotusICEE.ttf'), 'ZIP list contains bundled Persian font');
+      generatedOk = true;
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  if (!generatedOk) {
+    console.error('Step 6 body text:', await cdp.eval('document.body.innerText'));
+    console.error('Console errors:', cdp.consoleErrors, 'Page errors:', cdp.pageErrors);
+  }
+  assert.ok(generatedOk, 'ZIP generation did not complete in time');
+  await cdp.screenshot('05-generate-desktop.png');
+  console.log('Step 6 ZIP generation verified.');
+
+  // Step 7: Getting Started
+  await cdp.eval(`(() => {
+    const nextBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('مشاهده راهنمای شروع کار'));
+    nextBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 300));
+  const body7 = await cdp.eval('document.body.innerText');
+  assert.ok(body7.includes('Overleaf'), 'Getting Started should explain Overleaf workflow');
+  console.log('Step 7 Getting Started verified.');
+
+  // Mobile layout check (390x844)
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 2,
+    mobile: true,
+  });
+  await new Promise((r) => setTimeout(r, 300));
+  const overflow = await cdp.eval('document.documentElement.scrollWidth > document.documentElement.clientWidth');
+  assert.equal(overflow, false, 'Mobile viewport should have zero horizontal overflow');
+  await cdp.screenshot('06-mobile-guide.png');
+
+  // Also capture mobile Welcome screen
+  await cdp.eval(`(() => {
+    const btn = document.querySelector('header button');
+    btn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 300));
+  const overflowWelcome = await cdp.eval('document.documentElement.scrollWidth > document.documentElement.clientWidth');
+  assert.equal(overflowWelcome, false, 'Mobile welcome should have zero horizontal overflow');
+  await cdp.screenshot('07-welcome-mobile.png');
+
+  assert.equal(cdp.consoleErrors.length, 0, `Unexpected console errors: ${cdp.consoleErrors.join('; ')}`);
+  assert.equal(cdp.pageErrors.length, 0, `Unexpected page errors: ${cdp.pageErrors.join('; ')}`);
+  console.log('ALL BROWSER E2E & RESPONSIVE CHECKS PASSED WITH 0 CONSOLE ERRORS!');
+  cdp.close();
+} finally {
+  chrome.kill('SIGTERM');
+}

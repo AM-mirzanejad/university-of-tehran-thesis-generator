@@ -1,0 +1,19 @@
+{
+  "id": "science",
+  "nameFa": "دانشکدگان علوم",
+  "collegeFa": "پردیس علوم",
+  "displayNameFa": "دانشکدگان علوم",
+  "nameEn": "College of Science",
+  "collegeEn": "",
+  "officialUrl": "https://science.ut.ac.ir",
+  "defaultDepartmentFa": "دانشکده ریاضی، آمار و علوم کامپیوتر",
+  "defaultDepartmentEn": "School of Mathematics, Statistics and Computer Science",
+  "defaultSubjectFa": "علوم کامپیوتر",
+  "defaultSubjectEn": "Computer Science",
+  "defaultFieldFa": "الگوریتم و نظریه محاسبه",
+  "defaultFieldEn": "Algorithms and Computation",
+  "recommendedMarginProfile": "ut-parsa",
+  "recommendedCitationStyle": "plain-fa",
+  "verificationStatus": "pending_faculty_verification",
+  "notesFa": "تنظیمات عمومی بر پایه شیوه‌نامه پارسا دانشگاه تهران است؛ جزئیات اختصاصی گروه آموزشی باید توسط دانشجو بررسی شود."
+}

@@ -1,0 +1,39 @@
+{
+  "id": "bsc",
+  "classOption": "bsc",
+  "labelFa": "کارشناسی",
+  "labelEn": "Bachelor's Degree (BSc)",
+  "projectLabelFa": "پروژه",
+  "fullWorkTitleFa": "پروژهٔ کارشناسی",
+  "latinDegreeText": "Bachelor of Science",
+  "latinWorkType": "Thesis",
+  "latinStatementPrefix": "A Project Report Submitted in Partial Fulfillment of the Requirements for the Degree of",
+  "descriptionFa": "مناسب گزارش پروژه کارشناسی و پژوهش علمی دوره کارشناسی با ساختار سبک‌تر، تأییدیه استاد راهنما و ۴ فصل نمونه.",
+  "coverColorRecommendationFa": "بسته به ضوابط گروه آموزشی (در برخی دانشکده‌ها سیمی/معمولی یا گالینگور با رنگ مصوب دانشکده؛ نیازمند تأیید گروه).",
+  "verificationStatus": "faculty_dependent",
+  "verificationNoteFa": "در دانشگاه تهران آیین‌نامه متمرکز پارسا ویژه کارشناسی ارشد و دکتری است؛ ساختار پروژه کارشناسی بر اساس شیوه‌نامه‌های دانشکده‌ای تنظیم شده و باید با نظر استاد راهنما تطبیق داده شود.",
+  "features": {
+    "hasCoverPage": true,
+    "hasBesmPage": true,
+    "hasTitlePage": true,
+    "hasApprovalPage": true,
+    "approvalTitleFa": "تأییدیهٔ پروژهٔ کارشناسی",
+    "hasGraduateDeputy": false,
+    "hasExternalJudge": false,
+    "hasSecondInternalJudge": false,
+    "hasSecondExternalJudge": false,
+    "hasOriginalityPage": true,
+    "hasCopyrightPage": false,
+    "hasPublicationsPage": false,
+    "hasDedicationDefault": true,
+    "hasAcknowledgementDefault": true,
+    "defaultChapterCount": 4,
+    "recommendedAbstractWordsMax": 250
+  },
+  "chapters": [
+    { "id": "chapter1", "titleFa": "مقدمه و بیان مسئله", "titleEn": "Introduction" },
+    { "id": "chapter2", "titleFa": "مبانی نظری و پیشینهٔ پژوهش", "titleEn": "Literature Review" },
+    { "id": "chapter3", "titleFa": "طراحی و پیاده‌سازی", "titleEn": "Design and Implementation" },
+    { "id": "chapter4", "titleFa": "ارزیابی، نتیجه‌گیری و پیشنهادها", "titleEn": "Evaluation and Conclusion" }
+  ]
+}
