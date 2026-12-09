@@ -1,6 +1,6 @@
 import { escapeLatex, escapeLatexProse, trimOrEmpty } from './latex-escape.js';
-import { getDegreeProfile, getFacultyProfile, UNIVERSITY_CONFIG } from './profiles.js';
-import type { ThesisFormInput } from './types.js';
+import { getChaptersForProfile, getDegreeProfile, getFacultyProfile, UNIVERSITY_CONFIG } from './profiles.js';
+import type { CustomReferenceItem, ThesisFormInput } from './types.js';
 
 function resolveFaculty(input: ThesisFormInput) {
   if (input.facultyId === 'custom') {
@@ -22,6 +22,8 @@ function resolveFaculty(input: ThesisFormInput) {
 
 export function renderMainTex(input: ThesisFormInput): string {
   const degree = getDegreeProfile(input.degree);
+  const faculty = getFacultyProfile(input.facultyId);
+  const chapters = getChaptersForProfile(input.degree, faculty?.degreeTrack);
   const citation = UNIVERSITY_CONFIG.citationStyles.find((c) => c.id === input.citationStyle) ?? UNIVERSITY_CONFIG.citationStyles[0];
 
   const options: string[] = [input.duplexMode, degree.classOption];
@@ -35,7 +37,7 @@ export function renderMainTex(input: ThesisFormInput): string {
     options.push('enmain');
   }
 
-  const chapterIncludes = degree.chapters
+  const chapterIncludes = chapters
     .map((ch) => `\\include{./tex/${ch.id}} % ${input.mainLanguage === 'fa' ? ch.titleFa : ch.titleEn}`)
     .join('\n');
 
@@ -728,6 +730,44 @@ Use this appendix for additional proofs, datasets, questionnaires, or extended e
 
 این پیوست به‌صورت نمونه در قالب قرار داده شده است. می‌توانید مطالب تکمیلی، کدها، پرسشنامه‌ها یا اثبات‌های ریاضی خود را در فایل‌های \\lr{tex/appendix*.tex} وارد کنید.
 `;
+}
+
+export function renderCustomBibEntries(items: CustomReferenceItem[]): string {
+  if (!items.length) return '';
+  const hasPersian = (text: string) => /[\u0600-\u06FF]/.test(text);
+  const cleanBibValue = (val: string) => val.replace(/[{}]/g, '').trim();
+
+  return items
+    .map((item, idx) => {
+      const safeKey = (item.key || `ref${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, '') || `ref${idx + 1}`;
+      const isPersian = hasPersian(`${item.author} ${item.title}`);
+      const lines = [`@${item.type}{${safeKey},`];
+      lines.push(`  author = {${cleanBibValue(item.author || 'Unknown Author')}},`);
+      lines.push(`  title = {${cleanBibValue(item.title || 'Untitled')}},`);
+      if (item.venue.trim()) {
+        const venueField =
+          item.type === 'article'
+            ? 'journal'
+            : item.type === 'inproceedings'
+              ? 'booktitle'
+              : item.type === 'book'
+                ? 'publisher'
+                : 'howpublished';
+        lines.push(`  ${venueField} = {${cleanBibValue(item.venue)}},`);
+      }
+      if (item.year.trim()) {
+        lines.push(`  year = {${cleanBibValue(item.year)}},`);
+      }
+      if (item.url?.trim()) {
+        lines.push(`  url = {${cleanBibValue(item.url)}},`);
+      }
+      if (isPersian) {
+        lines.push(`  language = {Persian},`);
+      }
+      lines.push('}');
+      return lines.join('\n');
+    })
+    .join('\n\n');
 }
 
 export function renderProjectReadme(input: ThesisFormInput): string {

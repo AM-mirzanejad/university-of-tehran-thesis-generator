@@ -26,3 +26,11 @@ xelatex -synctex=1 -interaction=nonstopmode main.tex
 xelatex -synctex=1 -interaction=nonstopmode main.tex
 
 echo "==> Done! Output written to main.pdf"
+
+if [ -f main.pdf ]; then
+  if command -v qpdf >/dev/null 2>&1; then
+    qpdf main.pdf --pages . 1-15 -- main-first-15-pages.pdf 2>/dev/null && echo "==> UT Central Library helper: created main-first-15-pages.pdf" || true
+  elif command -v gs >/dev/null 2>&1; then
+    gs -sDEVICE=pdfwrite -dNOPAUSE -dBATCH -dQUIET -dFirstPage=1 -dLastPage=15 -sOutputFile=main-first-15-pages.pdf main.pdf 2>/dev/null && echo "==> UT Central Library helper: created main-first-15-pages.pdf" || true
+  fi
+fi

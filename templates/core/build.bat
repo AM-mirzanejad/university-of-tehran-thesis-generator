@@ -19,6 +19,9 @@ xelatex -synctex=1 -interaction=nonstopmode main.tex || goto :error
 xelatex -synctex=1 -interaction=nonstopmode main.tex || goto :error
 
 echo ==^> Done! Output written to main.pdf
+where qpdf >nul 2>&1 && (
+  qpdf main.pdf --pages . 1-15 -- main-first-15-pages.pdf >nul 2>&1 && echo ==^> Created main-first-15-pages.pdf for UT Central Library clearance.
+)
 exit /b 0
 
 :error

@@ -32,6 +32,17 @@ export interface ChapterSpec {
   titleEn: string;
 }
 
+export interface CustomReferenceItem {
+  id: string;
+  key: string;
+  type: 'article' | 'book' | 'inproceedings' | 'misc';
+  author: string;
+  title: string;
+  venue: string;
+  year: string;
+  url?: string;
+}
+
 export interface DegreeProfile {
   id: DegreeId;
   classOption: DegreeId;
@@ -194,6 +205,7 @@ export interface ThesisFormInput {
   includeAppendices: boolean;
   includePublicationsPage: boolean;
   persianMathDigits: boolean;
+  customReferences: CustomReferenceItem[];
 }
 
 export interface ValidationIssue {

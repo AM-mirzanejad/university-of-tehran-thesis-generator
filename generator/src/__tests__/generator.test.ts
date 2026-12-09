@@ -176,4 +176,29 @@ describe('Degree profiles & project generation', () => {
 
     expect(getDefaultLatinDegreeText('phd', 'arts')).toBe('Doctor of Philosophy');
   });
+
+  it('adapts chapter presets per discipline track and appends custom BibTeX references', () => {
+    const vetInput = createDefaultFormInput('msc', 'vetmed');
+    const vetFiles = buildThesisProject(vetInput, assets);
+    expect(vetFiles['tex/chapter3.tex']).toContain('مواد و روش کار');
+
+    const refInput = {
+      ...createDefaultFormInput('msc', 'literature'),
+      customReferences: [
+        {
+          id: '1',
+          key: 'shafiei1402',
+          type: 'book' as const,
+          author: 'شفیعی کدکنی، محمدرضا',
+          title: 'موسیقی شعر',
+          venue: 'نشر آگاه',
+          year: '۱۴۰۲',
+        },
+      ],
+    };
+    const refFiles = buildThesisProject(refInput, assets);
+    expect(refFiles['tex/chapter1.tex']).toContain('کلیات و طرح پژوهش');
+    expect(refFiles['tex/MyReferences.bib']).toContain('@book{shafiei1402,');
+    expect(refFiles['tex/MyReferences.bib']).toContain('language = {Persian}');
+  });
 });

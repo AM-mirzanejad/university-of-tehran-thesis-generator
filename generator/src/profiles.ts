@@ -4,6 +4,7 @@ import mscProfileJson from '../../config/degrees/msc.json' with { type: 'json' }
 import phdProfileJson from '../../config/degrees/phd.json' with { type: 'json' };
 import utDirectoryJson from '../../config/faculties/ut-directory.json' with { type: 'json' };
 import type {
+  ChapterSpec,
   DegreeId,
   DegreeProfile,
   DegreeTrack,
@@ -28,6 +29,60 @@ export function getDegreeProfile(degree: DegreeId): DegreeProfile {
 
 export function getFacultyProfile(facultyId: string): FacultyProfile | undefined {
   return FACULTY_PROFILES.find((f) => f.id === facultyId);
+}
+
+export function getChaptersForProfile(degree: DegreeId, track: DegreeTrack = 'science'): ChapterSpec[] {
+  const base = getDegreeProfile(degree).chapters;
+  if (track === 'vet') {
+    if (degree === 'bsc') {
+      return [
+        { id: 'chapter1', titleFa: 'مقدمه و بیان مسئله', titleEn: 'Introduction' },
+        { id: 'chapter2', titleFa: 'مروری بر منابع', titleEn: 'Literature Review' },
+        { id: 'chapter3', titleFa: 'مواد و روش کار', titleEn: 'Materials and Methods' },
+        { id: 'chapter4', titleFa: 'نتایج، بحث و نتیجه‌گیری', titleEn: 'Results, Discussion and Conclusion' },
+      ];
+    }
+    if (degree === 'msc') {
+      return [
+        { id: 'chapter1', titleFa: 'مقدمه و کلیات', titleEn: 'Introduction' },
+        { id: 'chapter2', titleFa: 'مروری بر منابع', titleEn: 'Literature Review' },
+        { id: 'chapter3', titleFa: 'مواد و روش کار', titleEn: 'Materials and Methods' },
+        { id: 'chapter4', titleFa: 'نتایج', titleEn: 'Results' },
+        { id: 'chapter5', titleFa: 'بحث، نتیجه‌گیری و پیشنهادها', titleEn: 'Discussion and Conclusion' },
+      ];
+    }
+  }
+  if (track === 'arts' || track === 'law') {
+    if (degree === 'bsc') {
+      return [
+        { id: 'chapter1', titleFa: 'کلیات و طرح تحقیق', titleEn: 'Introduction and Research Design' },
+        { id: 'chapter2', titleFa: 'مبانی نظری و پیشینهٔ پژوهش', titleEn: 'Theoretical Foundations and Literature' },
+        { id: 'chapter3', titleFa: 'بررسی و تحلیل موضوع', titleEn: 'Analysis and Investigation' },
+        { id: 'chapter4', titleFa: 'نتیجه‌گیری و پیشنهادها', titleEn: 'Conclusion and Recommendations' },
+      ];
+    }
+    if (degree === 'msc') {
+      return [
+        { id: 'chapter1', titleFa: 'کلیات و طرح پژوهش', titleEn: 'Introduction and Research Framework' },
+        { id: 'chapter2', titleFa: 'مفاهیم، مبانی نظری و پیشینه', titleEn: 'Concepts and Theoretical Foundations' },
+        { id: 'chapter3', titleFa: 'بررسی و تحلیل مباحث اصلی', titleEn: 'Core Analysis' },
+        { id: 'chapter4', titleFa: 'تطبیق، ارزیابی و یافته‌ها', titleEn: 'Comparative Evaluation and Findings' },
+        { id: 'chapter5', titleFa: 'نتیجه‌گیری و پیشنهادها', titleEn: 'Conclusion and Recommendations' },
+      ];
+    }
+  }
+  if (track === 'architecture') {
+    if (degree === 'msc') {
+      return [
+        { id: 'chapter1', titleFa: 'کلیات و بیان مسئله', titleEn: 'Introduction and Problem Statement' },
+        { id: 'chapter2', titleFa: 'مبانی نظری و بررسی نمونه‌های موردی', titleEn: 'Theoretical Framework and Case Studies' },
+        { id: 'chapter3', titleFa: 'شناخت بستر، اقلیم و برنامهٔ فیزیکی', titleEn: 'Site Analysis and Architectural Program' },
+        { id: 'chapter4', titleFa: 'فرایند طراحی و ارائهٔ طرح نهایی', titleEn: 'Design Process and Final Proposal' },
+        { id: 'chapter5', titleFa: 'جمع‌بندی و پیشنهادها', titleEn: 'Conclusion and Recommendations' },
+      ];
+    }
+  }
+  return base;
 }
 
 export function getDefaultLatinDegreeText(degree: DegreeId, track: DegreeTrack = 'science'): string {
@@ -126,5 +181,6 @@ export function createDefaultFormInput(degree: DegreeId = 'msc', facultyId = 'en
     includeAppendices: true,
     includePublicationsPage: degreeProfile.features.hasPublicationsPage,
     persianMathDigits: true,
+    customReferences: [],
   };
 }

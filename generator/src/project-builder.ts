@@ -1,6 +1,7 @@
-import { getDegreeProfile, UNIVERSITY_CONFIG } from './profiles.js';
+import { getChaptersForProfile, getFacultyProfile, UNIVERSITY_CONFIG } from './profiles.js';
 import {
   renderCommandsTex,
+  renderCustomBibEntries,
   renderEnTitleTex,
   renderFaTitleTex,
   renderMainTex,
@@ -17,7 +18,8 @@ export function getRequiredFontsForProfile(fontProfileId: ThesisFormInput['fontP
 }
 
 export function buildThesisProject(input: ThesisFormInput, assets: AssetBundle): VirtualFileMap {
-  const degree = getDegreeProfile(input.degree);
+  const faculty = getFacultyProfile(input.facultyId);
+  const chapters = getChaptersForProfile(input.degree, faculty?.degreeTrack);
   const files: VirtualFileMap = {};
 
   // Root files
@@ -33,7 +35,11 @@ export function buildThesisProject(input: ThesisFormInput, assets: AssetBundle):
   files['tex/faTitle.tex'] = renderFaTitleTex(input);
   files['tex/enTitle.tex'] = renderEnTitleTex(input);
   files['tex/thesis_preamble.tex'] = renderThesisPreambleTex(input);
-  files['tex/MyReferences.bib'] = assets.referencesBibText;
+
+  const customBib = renderCustomBibEntries(input.customReferences ?? []);
+  files['tex/MyReferences.bib'] = customBib
+    ? `${assets.referencesBibText.trimEnd()}\n\n% --- Added via Tehran Thesis Web Generator ---\n${customBib}\n`
+    : assets.referencesBibText;
 
   if (input.includeGlossaries || input.includeAcronyms) {
     files['tex/glossaries-settings.tex'] = assets.glossariesSettingsText;
@@ -41,8 +47,8 @@ export function buildThesisProject(input: ThesisFormInput, assets: AssetBundle):
     files['tex/acronyms.tex'] = assets.acronymsTexText;
   }
 
-  // Degree-specific chapters
-  degree.chapters.forEach((chapter, index) => {
+  // Degree- & discipline-aware chapters
+  chapters.forEach((chapter, index) => {
     const title = input.mainLanguage === 'en' ? chapter.titleEn : chapter.titleFa;
     files[`tex/${chapter.id}.tex`] = renderSampleChapter(index, title, input);
   });

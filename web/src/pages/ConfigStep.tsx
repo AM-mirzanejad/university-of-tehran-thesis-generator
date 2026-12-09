@@ -1,6 +1,6 @@
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { getDegreeProfile, UNIVERSITY_CONFIG, type ThesisFormInput } from '@generator/index';
+import { getDegreeProfile, UNIVERSITY_CONFIG, type CustomReferenceItem, type ThesisFormInput } from '@generator/index';
 import type { UiLanguage } from '../hooks/useThesisWizard';
 
 interface ConfigStepProps {
@@ -13,7 +13,47 @@ interface ConfigStepProps {
 
 export function ConfigStep({ form, uiLang, onChange, onBack, onNext }: ConfigStepProps) {
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [refDraft, setRefDraft] = useState<{
+    type: CustomReferenceItem['type'];
+    author: string;
+    title: string;
+    venue: string;
+    year: string;
+    key: string;
+  }>({
+    type: 'article',
+    author: '',
+    title: '',
+    venue: '',
+    year: '۱۴۰۴',
+    key: '',
+  });
   const degree = getDegreeProfile(form.degree);
+
+  const handleAddReference = () => {
+    if (!refDraft.author.trim() || !refDraft.title.trim()) return;
+    const nextIdx = (form.customReferences?.length ?? 0) + 1;
+    const safeKey =
+      refDraft.key.trim().replace(/[^a-zA-Z0-9_-]/g, '') || `source${nextIdx}`;
+    const nextItem: CustomReferenceItem = {
+      id: `${Date.now()}-${nextIdx}`,
+      key: safeKey,
+      type: refDraft.type,
+      author: refDraft.author.trim(),
+      title: refDraft.title.trim(),
+      venue: refDraft.venue.trim(),
+      year: refDraft.year.trim(),
+    };
+    onChange('customReferences', [...(form.customReferences ?? []), nextItem]);
+    setRefDraft({ type: 'article', author: '', title: '', venue: '', year: '۱۴۰۴', key: '' });
+  };
+
+  const handleRemoveReference = (id: string) => {
+    onChange(
+      'customReferences',
+      (form.customReferences ?? []).filter((r) => r.id !== id),
+    );
+  };
 
   const selectCls =
     'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10';
@@ -307,6 +347,96 @@ export function ConfigStep({ form, uiLang, onChange, onBack, onNext }: ConfigSte
                   </label>
                 )}
               </div>
+            </div>
+
+            {/* Optional Beginner-Friendly Reference Builder */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+              <div>
+                <p className="text-xs font-bold text-slate-900">
+                  افزودن سادهٔ منابع اولیه به کتاب‌نامه (اختیاری — بدون نیاز به دانستن BibTeX)
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  منابعی که اینجا اضافه کنید به‌طور خودکار در فایل <code dir="ltr">tex/MyReferences.bib</code> ذخیره می‌شوند.
+                </p>
+              </div>
+
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
+                <select
+                  value={refDraft.type}
+                  onChange={(e) => setRefDraft((p) => ({ ...p, type: e.target.value as CustomReferenceItem['type'] }))}
+                  className={inputCls}
+                >
+                  <option value="article">مقاله</option>
+                  <option value="book">کتاب</option>
+                  <option value="inproceedings">مقاله کنفرانس</option>
+                  <option value="misc">سایر / وب</option>
+                </select>
+                <input
+                  type="text"
+                  value={refDraft.author}
+                  onChange={(e) => setRefDraft((p) => ({ ...p, author: e.target.value }))}
+                  placeholder="نام نویسنده(ها)"
+                  className={inputCls}
+                />
+                <input
+                  type="text"
+                  value={refDraft.title}
+                  onChange={(e) => setRefDraft((p) => ({ ...p, title: e.target.value }))}
+                  placeholder="عنوان منبع"
+                  className={`${inputCls} lg:col-span-2`}
+                />
+                <input
+                  type="text"
+                  value={refDraft.venue}
+                  onChange={(e) => setRefDraft((p) => ({ ...p, venue: e.target.value }))}
+                  placeholder="نام مجله / ناشر"
+                  className={inputCls}
+                />
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={refDraft.year}
+                    onChange={(e) => setRefDraft((p) => ({ ...p, year: e.target.value }))}
+                    placeholder="سال"
+                    className={inputCls}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddReference}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                    title="افزودن به کتاب‌نامه"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>افزودن</span>
+                  </button>
+                </div>
+              </div>
+
+              {(form.customReferences?.length ?? 0) > 0 && (
+                <ul className="space-y-1.5 text-xs">
+                  {form.customReferences.map((ref) => (
+                    <li
+                      key={ref.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2"
+                    >
+                      <span>
+                        <strong>{ref.author}</strong> — {ref.title} ({ref.year}) | دستور ارجاع:{' '}
+                        <code dir="ltr" className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px]">
+                          \cite&#123;{ref.key}&#125;
+                        </code>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveReference(ref.id)}
+                        className="text-rose-600 hover:text-rose-800"
+                        title="حذف منبع"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         )}

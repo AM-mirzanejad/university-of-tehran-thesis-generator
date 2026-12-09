@@ -182,7 +182,7 @@ try {
   await new Promise((r) => setTimeout(r, 300));
   console.log('Step 3 Info & validation verified.');
 
-  // Step 4: Config + toggle Advanced
+  // Step 4: Config + toggle Advanced + test beginner reference builder
   await cdp.eval(`(() => {
     const advBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('تنظیمات پیشرفته'));
     advBtn.click();
@@ -190,6 +190,26 @@ try {
   await new Promise((r) => setTimeout(r, 200));
   const body4 = await cdp.eval('document.body.innerText');
   assert.ok(body4.includes('داور مدعو'), 'Advanced settings expanded');
+  await cdp.eval(`(() => {
+    const setVal = (placeholder, value) => {
+      const el = document.querySelector(\`input[placeholder="\${placeholder}"]\`);
+      if (!el) throw new Error('Missing input: ' + placeholder);
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(el, value);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    setVal('نام نویسنده(ها)', 'دکتر احمدی');
+    setVal('عنوان منبع', 'مبانی پژوهش در علوم');
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  await cdp.eval(`(() => {
+    const addBtn = [...document.querySelectorAll('main button')].find(b => b.innerText.trim() === 'افزودن');
+    addBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  const body4AfterRef = await cdp.eval('document.body.innerText');
+  assert.ok(body4AfterRef.includes('مبانی پژوهش در علوم'), 'Custom reference added cleanly');
   await cdp.eval(`(() => {
     const nextBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('پیش‌نمایش و بازبینی'));
     nextBtn.click();
