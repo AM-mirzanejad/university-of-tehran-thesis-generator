@@ -1,12 +1,16 @@
 import katex from 'katex';
 import { useMemo } from 'react';
 import {
+  extractCrossReferenceTargets,
   extractDocumentOutline,
   getDegreeProfile,
   getFacultyProfile,
   parseChapterBody,
   parseInlineTokens,
+  resolveAppendixDrafts,
   resolveChapterDrafts,
+  type CalloutKind,
+  type CrossReferenceTarget,
   type ThesisFormInput,
 } from '@generator/index';
 
@@ -19,7 +23,22 @@ function escapeHtml(str: string): string {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function renderInlineText(text: string, footnotesBucket: string[]): string {
+function calloutHeading(kind: CalloutKind, isEn: boolean): string {
+  const map: Record<CalloutKind, [string, string]> = {
+    theorem: ['قضیه', 'Theorem'],
+    definition: ['تعریف', 'Definition'],
+    lemma: ['لم', 'Lemma'],
+    example: ['مثال', 'Example'],
+    remark: ['ملاحظه', 'Remark'],
+  };
+  return isEn ? map[kind][1] : map[kind][0];
+}
+
+function renderInlineText(
+  text: string,
+  footnotesBucket: string[],
+  crossRefs: Record<string, CrossReferenceTarget>,
+): string {
   return parseInlineTokens(text)
     .map((tok) => {
       if (tok.type === 'text') return escapeHtml(tok.value);
@@ -27,6 +46,10 @@ function renderInlineText(text: string, footnotesBucket: string[]): string {
       if (tok.type === 'italic') return `<em>${escapeHtml(tok.value)}</em>`;
       if (tok.type === 'cite') return `<span class="text-sky-700 font-semibold">[${escapeHtml(tok.key)}]</span>`;
       if (tok.type === 'gls') return `<span class="underline decoration-dotted">${escapeHtml(tok.key)}</span>`;
+      if (tok.type === 'ref') {
+        const label = crossRefs[tok.target]?.label ?? tok.target;
+        return `<span class="font-bold text-indigo-700">${escapeHtml(label)}</span>`;
+      }
       if (tok.type === 'fn') {
         footnotesBucket.push(tok.text);
         const num = footnotesBucket.length;
@@ -56,7 +79,12 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
   const fullNameFa = [form.firstNameFa, form.lastNameFa].filter(Boolean).join(' ') || 'نام و نام خانوادگی دانشجو';
   const fullNameEn = [form.firstNameEn, form.lastNameEn].filter(Boolean).join(' ') || 'Student Name';
   const chapters = useMemo(() => resolveChapterDrafts(form), [form]);
+  const appendices = useMemo(() => resolveAppendixDrafts(form), [form]);
   const outline = useMemo(() => extractDocumentOutline(chapters, form.mainLanguage), [chapters, form.mainLanguage]);
+  const crossRefs = useMemo(
+    () => extractCrossReferenceTargets(chapters, form.mainLanguage),
+    [chapters, form.mainLanguage],
+  );
   const mediaById = useMemo(
     () => new Map((form.mediaAssets ?? []).map((m) => [m.id, m])),
     [form.mediaAssets],
@@ -255,8 +283,25 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
                   <p
                     key={bIdx}
                     className="text-sm leading-8 text-justify text-slate-800"
-                    dangerouslySetInnerHTML={{ __html: renderInlineText(block.text, chapterFootnotes) }}
+                    dangerouslySetInnerHTML={{ __html: renderInlineText(block.text, chapterFootnotes, crossRefs) }}
                   />
+                );
+              }
+              if (block.type === 'callout') {
+                return (
+                  <div
+                    key={bIdx}
+                    className="my-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-1"
+                  >
+                    <p className="text-xs font-extrabold text-indigo-900">
+                      {calloutHeading(block.kind, isEnMain)}
+                      {block.title ? ` (${block.title})` : ''}
+                    </p>
+                    <p
+                      className="text-sm leading-7 text-slate-800"
+                      dangerouslySetInnerHTML={{ __html: renderInlineText(block.body, chapterFootnotes, crossRefs) }}
+                    />
+                  </div>
                 );
               }
               if (block.type === 'quote') {
@@ -264,7 +309,7 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
                   <blockquote
                     key={bIdx}
                     className="border-r-4 border-sky-600 bg-slate-50 px-4 py-2 text-sm italic text-slate-700"
-                    dangerouslySetInnerHTML={{ __html: renderInlineText(block.text, chapterFootnotes) }}
+                    dangerouslySetInnerHTML={{ __html: renderInlineText(block.text, chapterFootnotes, crossRefs) }}
                   />
                 );
               }
@@ -272,7 +317,7 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
                 return (
                   <ul key={bIdx} className={`list-disc space-y-1 text-sm text-slate-800 ${isEnMain ? 'pl-6' : 'pr-6'}`}>
                     {block.items.map((item, i) => (
-                      <li key={i} dangerouslySetInnerHTML={{ __html: renderInlineText(item, chapterFootnotes) }} />
+                      <li key={i} dangerouslySetInnerHTML={{ __html: renderInlineText(item, chapterFootnotes, crossRefs) }} />
                     ))}
                   </ul>
                 );
@@ -281,7 +326,7 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
                 return (
                   <ol key={bIdx} className={`list-decimal space-y-1 text-sm text-slate-800 ${isEnMain ? 'pl-6' : 'pr-6'}`}>
                     {block.items.map((item, i) => (
-                      <li key={i} dangerouslySetInnerHTML={{ __html: renderInlineText(item, chapterFootnotes) }} />
+                      <li key={i} dangerouslySetInnerHTML={{ __html: renderInlineText(item, chapterFootnotes, crossRefs) }} />
                     ))}
                   </ol>
                 );
@@ -380,7 +425,7 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
         );
       })}
 
-      {/* 5. References & English Abstract & English Title Page */}
+      {/* 5. References, Appendices, Glossary & English Abstract */}
       {(form.customReferences?.length ?? 0) > 0 && (
         <section className="print-page-break rounded-2xl border border-slate-200 bg-white p-8 shadow-xs space-y-3">
           <h2 className="text-lg font-extrabold">{isEnMain ? 'References' : 'فهرست منابع و مآخذ'}</h2>
@@ -391,6 +436,52 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
               </li>
             ))}
           </ol>
+        </section>
+      )}
+
+      {appendices.map((app, aIdx) => {
+        const appLettersFa = ['الف', 'ب', 'پ', 'ت', 'ث', 'ج'];
+        const appTitle = isEnMain ? app.titleEn || app.titleFa : app.titleFa || app.titleEn;
+        const appLabel = isEnMain ? `Appendix ${String.fromCharCode(65 + aIdx)}` : `پیوست ${appLettersFa[aIdx] ?? aIdx + 1}`;
+        const appBlocks = parseChapterBody(app.body);
+        return (
+          <section
+            key={app.id}
+            dir={isEnMain ? 'ltr' : 'rtl'}
+            className="print-page-break rounded-2xl border border-slate-200 bg-white p-8 shadow-xs space-y-3"
+          >
+            <h2 className="border-b border-slate-200 pb-2 text-lg font-extrabold text-slate-950">
+              {appLabel}: {appTitle}
+            </h2>
+            {appBlocks.map((b, i) => {
+              if (b.type === 'heading2') return <h3 key={i} className="text-base font-bold">{b.text}</h3>;
+              if (b.type === 'paragraph') return <p key={i} className="text-sm leading-7 text-justify">{b.text}</p>;
+              if (b.type === 'code') return <pre key={i} dir="ltr" className="overflow-x-auto rounded-xl bg-slate-900 p-3 text-xs text-slate-100">{b.code}</pre>;
+              return null;
+            })}
+          </section>
+        );
+      })}
+
+      {(form.glossaryTerms?.length ?? 0) > 0 && (
+        <section className="print-page-break rounded-2xl border border-slate-200 bg-white p-8 shadow-xs space-y-3">
+          <h2 className="text-lg font-extrabold">{isEnMain ? 'Glossary' : 'واژه‌نامه فارسی به انگلیسی'}</h2>
+          <table className="w-full border-collapse text-xs">
+            <thead>
+              <tr className="bg-slate-100 font-bold">
+                <th className="border border-slate-300 px-3 py-2">{isEnMain ? 'Term' : 'واژه فارسی'}</th>
+                <th className="border border-slate-300 px-3 py-2">{isEnMain ? 'Description' : 'معادل انگلیسی'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(form.glossaryTerms ?? []).map((g) => (
+                <tr key={g.id}>
+                  <td className="border border-slate-300 px-3 py-1.5 text-center font-semibold">{g.fa}</td>
+                  <td className="border border-slate-300 px-3 py-1.5 text-center" dir="ltr">{g.en}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </section>
       )}
 

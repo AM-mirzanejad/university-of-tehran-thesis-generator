@@ -9,6 +9,7 @@ import {
   createProjectZipBytes,
   createThesisDocxBytes,
   escapeLatex,
+  extractCrossReferenceTargets,
   extractDocumentOutline,
   FACULTY_PROFILES,
   getDefaultLatinDegreeText,
@@ -379,5 +380,63 @@ describe('Online Studio chapter parser & Word (.docx) builder', () => {
 
     const mediaFiles = Object.keys(docxZip.files).filter((f) => f.startsWith('word/media/'));
     expect(mediaFiles.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('supports theorems/callouts, cross-references, custom appendices, and glossary entries across LaTeX and Word', async () => {
+    const assets = createMockAssets();
+    const input = {
+      ...createDefaultFormInput('msc', 'ece'),
+      includeAppendices: true,
+      chapterDrafts: [
+        {
+          id: 'ch1',
+          titleFa: 'فصل اول تست',
+          titleEn: 'Chapter One',
+          body: [
+            '## بیان قضیه',
+            'مطابق @ref[fig:1-1] همگرایی برقرار است.',
+            ':::theorem همگرایی مدل',
+            'برای هر ورودی کراندار، خطا به صفر میل می‌کند.',
+            ':::',
+            '![نمودار همگرایی](media:m1)',
+          ].join('\n'),
+        },
+      ],
+      appendixDrafts: [
+        {
+          id: 'app1',
+          titleFa: 'کدهای تکمیلی',
+          titleEn: 'Extra Code',
+          body: '## الگوریتم کامل\nمتن پیوست اختصاصی دانشجو.',
+        },
+      ],
+      glossaryTerms: [
+        {
+          id: 'g1',
+          key: 'GradientDescent',
+          fa: 'گرادیان کاهشی',
+          en: 'Gradient Descent',
+        },
+      ],
+    };
+
+    const crossRefs = extractCrossReferenceTargets(input.chapterDrafts, 'fa');
+    expect(crossRefs['fig:1-1']?.latexLabel).toBe('fig:ch1-1');
+    expect(crossRefs['fig:1-1']?.label).toBe('شکل 1-1');
+
+    const files = buildThesisProject(input, assets);
+    expect(files['tex/ch1.tex']).toContain('\\ref{fig:ch1-1}');
+    expect(files['tex/ch1.tex']).toContain('\\begin{theorem}[همگرایی مدل]');
+    expect(files['tex/app1.tex']).toContain('\\chapter{کدهای تکمیلی}');
+    expect(files['main.tex']).toContain('\\include{./tex/app1}');
+    expect(files['tex/words.tex']).toContain('\\newglossaryentry{GradientDescent}');
+
+    const docxBytes = await createThesisDocxBytes(input, assets);
+    const docxZip = await JSZip.loadAsync(docxBytes);
+    const docXml = await docxZip.file('word/document.xml')?.async('string');
+    expect(docXml).toContain('شکل 1-1');
+    expect(docXml).toContain('قضیه (همگرایی مدل)');
+    expect(docXml).toContain('کدهای تکمیلی');
+    expect(docXml).toContain('گرادیان کاهشی');
   });
 });

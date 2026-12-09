@@ -4,10 +4,13 @@ import type {
   DegreeId,
   DegreeTrack,
   DocumentLanguage,
+  GlossaryTermItem,
   ThesisChapterDraft,
   ThesisFormInput,
   ThesisMediaAsset,
 } from './types.js';
+
+export type CalloutKind = 'theorem' | 'definition' | 'lemma' | 'example' | 'remark';
 
 export type ChapterBlock =
   | { type: 'heading2'; text: string }
@@ -15,6 +18,7 @@ export type ChapterBlock =
   | { type: 'math'; tex: string }
   | { type: 'figure'; mediaId: string; caption: string }
   | { type: 'table'; caption: string; rows: string[][] }
+  | { type: 'callout'; kind: CalloutKind; title: string; body: string }
   | { type: 'quote'; text: string }
   | { type: 'list'; items: string[] }
   | { type: 'orderedList'; items: string[] }
@@ -28,12 +32,22 @@ export type InlineToken =
   | { type: 'math'; tex: string }
   | { type: 'cite'; key: string }
   | { type: 'gls'; key: string }
+  | { type: 'ref'; target: string }
   | { type: 'fn'; text: string };
+
+export interface CrossReferenceTarget {
+  key: string;
+  label: string;
+  latexLabel: string;
+  kind: 'figure' | 'table' | 'equation' | 'chapter';
+  caption: string;
+}
 
 export interface DocumentOutline {
   toc: Array<{ level: 1 | 2 | 3; title: string; chapterIndex: number }>;
   figures: Array<{ number: string; caption: string; mediaId: string }>;
   tables: Array<{ number: string; caption: string }>;
+  equations: Array<{ number: string }>;
 }
 
 /**
@@ -172,6 +186,22 @@ export function parseChapterBody(body: string): ChapterBlock[] {
       continue;
     }
 
+    // Callout block: :::theorem|definition|lemma|example|remark [optional title] ... :::
+    const calloutMatch = trimmed.match(/^:::(theorem|definition|lemma|example|remark)(?:\s+(.*))?$/);
+    if (calloutMatch) {
+      const kind = calloutMatch[1] as CalloutKind;
+      const title = (calloutMatch[2] ?? '').trim();
+      const bodyLines: string[] = [];
+      i += 1;
+      while (i < lines.length && lines[i].trim() !== ':::') {
+        bodyLines.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length) i += 1;
+      blocks.push({ type: 'callout', kind, title, body: bodyLines.join('\n').trim() });
+      continue;
+    }
+
     // Normal paragraph (collect until blank line or block starter)
     const paraLines: string[] = [trimmed];
     i += 1;
@@ -184,6 +214,7 @@ export function parseChapterBody(body: string): ChapterBlock[] {
         next.startsWith('$$') ||
         next.startsWith('```') ||
         next.startsWith('[[table:') ||
+        next.startsWith(':::') ||
         next.startsWith('![') ||
         next.startsWith('> ') ||
         next.startsWith('- ') ||
@@ -205,6 +236,7 @@ export function extractDocumentOutline(chapters: ThesisChapterDraft[], lang: Doc
   const toc: DocumentOutline['toc'] = [];
   const figures: DocumentOutline['figures'] = [];
   const tables: DocumentOutline['tables'] = [];
+  const equations: DocumentOutline['equations'] = [];
 
   chapters.forEach((ch, idx) => {
     const chNum = idx + 1;
@@ -213,6 +245,7 @@ export function extractDocumentOutline(chapters: ThesisChapterDraft[], lang: Doc
 
     let figCount = 0;
     let tabCount = 0;
+    let eqCount = 0;
     for (const block of parseChapterBody(ch.body)) {
       if (block.type === 'heading2') {
         toc.push({ level: 2, title: block.text, chapterIndex: chNum });
@@ -224,17 +257,80 @@ export function extractDocumentOutline(chapters: ThesisChapterDraft[], lang: Doc
       } else if (block.type === 'table') {
         tabCount += 1;
         tables.push({ number: `${chNum}-${tabCount}`, caption: block.caption });
+      } else if (block.type === 'math') {
+        eqCount += 1;
+        equations.push({ number: `${chNum}-${eqCount}` });
       }
     }
   });
 
-  return { toc, figures, tables };
+  return { toc, figures, tables, equations };
+}
+
+export function extractCrossReferenceTargets(
+  chapters: ThesisChapterDraft[],
+  lang: DocumentLanguage = 'fa',
+): Record<string, CrossReferenceTarget> {
+  const targets: Record<string, CrossReferenceTarget> = {};
+  const isEn = lang === 'en';
+
+  chapters.forEach((ch, idx) => {
+    const chNum = idx + 1;
+    const chTitle = isEn ? ch.titleEn || ch.titleFa : ch.titleFa || ch.titleEn;
+    const chKey = `ch:${chNum}`;
+    targets[chKey] = {
+      key: chKey,
+      label: isEn ? `Chapter ${chNum}` : `فصل ${chNum}`,
+      latexLabel: `chap:${ch.id}`,
+      kind: 'chapter',
+      caption: chTitle,
+    };
+
+    let figCount = 0;
+    let tabCount = 0;
+    let eqCount = 0;
+    for (const block of parseChapterBody(ch.body)) {
+      if (block.type === 'figure') {
+        figCount += 1;
+        const k = `fig:${chNum}-${figCount}`;
+        targets[k] = {
+          key: k,
+          label: isEn ? `Figure ${chNum}-${figCount}` : `شکل ${chNum}-${figCount}`,
+          latexLabel: `fig:${ch.id}-${figCount}`,
+          kind: 'figure',
+          caption: block.caption,
+        };
+      } else if (block.type === 'table') {
+        tabCount += 1;
+        const k = `tab:${chNum}-${tabCount}`;
+        targets[k] = {
+          key: k,
+          label: isEn ? `Table ${chNum}-${tabCount}` : `جدول ${chNum}-${tabCount}`,
+          latexLabel: `tab:${ch.id}-${tabCount}`,
+          kind: 'table',
+          caption: block.caption,
+        };
+      } else if (block.type === 'math') {
+        eqCount += 1;
+        const k = `eq:${chNum}-${eqCount}`;
+        targets[k] = {
+          key: k,
+          label: isEn ? `Equation (${chNum}-${eqCount})` : `رابطه (${chNum}-${eqCount})`,
+          latexLabel: `eq:${ch.id}-${eqCount}`,
+          kind: 'equation',
+          caption: block.tex.slice(0, 40),
+        };
+      }
+    }
+  });
+
+  return targets;
 }
 
 export function parseInlineTokens(text: string): InlineToken[] {
   const tokens: InlineToken[] = [];
   const pattern =
-    /@cite\[([a-zA-Z0-9_:.-]+)\]|@gls\[([a-zA-Z0-9_:.-]+)\]|@fn\[([^\]]+)\]|(?<!\$)\$([^$\n]+)\$(?!\$)|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*/g;
+    /@cite\[([a-zA-Z0-9_:.-]+)\]|@gls\[([a-zA-Z0-9_:.-]+)\]|@ref\[([a-zA-Z0-9_:.-]+)\]|@fn\[([^\]]+)\]|(?<!\$)\$([^$\n]+)\$(?!\$)|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
@@ -247,13 +343,15 @@ export function parseInlineTokens(text: string): InlineToken[] {
     } else if (match[2] !== undefined) {
       tokens.push({ type: 'gls', key: match[2] });
     } else if (match[3] !== undefined) {
-      tokens.push({ type: 'fn', text: match[3] });
+      tokens.push({ type: 'ref', target: match[3] });
     } else if (match[4] !== undefined) {
-      tokens.push({ type: 'math', tex: match[4] });
+      tokens.push({ type: 'fn', text: match[4] });
     } else if (match[5] !== undefined) {
-      tokens.push({ type: 'bold', value: match[5] });
+      tokens.push({ type: 'math', tex: match[5] });
     } else if (match[6] !== undefined) {
-      tokens.push({ type: 'italic', value: match[6] });
+      tokens.push({ type: 'bold', value: match[6] });
+    } else if (match[7] !== undefined) {
+      tokens.push({ type: 'italic', value: match[7] });
     }
     lastIndex = pattern.lastIndex;
   }
@@ -268,7 +366,10 @@ function isPureLatinText(s: string): boolean {
   return /^[\x00-\x7F]+$/.test(s.trim());
 }
 
-function inlineTextToLatex(text: string): string {
+function inlineTextToLatex(
+  text: string,
+  crossRefs: Record<string, CrossReferenceTarget> = {},
+): string {
   return parseInlineTokens(text)
     .map((tok) => {
       if (tok.type === 'text') return escapeLatex(tok.value);
@@ -277,6 +378,10 @@ function inlineTextToLatex(text: string): string {
       if (tok.type === 'math') return `$${tok.tex}$`;
       if (tok.type === 'cite') return `\\cite{${tok.key}}`;
       if (tok.type === 'gls') return `\\gls{${tok.key}}`;
+      if (tok.type === 'ref') {
+        const target = crossRefs[tok.target];
+        return target ? `\\ref{${target.latexLabel}}` : `\\ref{${tok.target}}`;
+      }
       if (tok.type === 'fn') {
         const escaped = escapeLatex(tok.text);
         return isPureLatinText(tok.text) ? `\\LTRfootnote{${escaped}}` : `\\footnote{${escaped}}`;
@@ -292,7 +397,8 @@ export function countChapterWords(body: string): number {
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/!\[.*?\]\(media:[^)]+\)/g, ' ')
     .replace(/\[\[\/?table(?::[^\]]*)?\]\]/g, ' ')
-    .replace(/@(?:cite|gls)\[[^\]]+\]/g, ' ')
+    .replace(/:::(?:theorem|definition|lemma|example|remark)?[^\n]*/g, ' ')
+    .replace(/@(?:cite|gls|ref)\[[^\]]+\]/g, ' ')
     .replace(/@fn\[([^\]]+)\]/g, ' $1 ')
     .replace(/[#>*_`|\-]/g, ' ');
   return cleaned.trim().split(/\s+/).filter(Boolean).length;
@@ -302,13 +408,18 @@ export function renderChapterDraftToLatex(
   draft: ThesisChapterDraft,
   input: ThesisFormInput,
   mediaAssets: ThesisMediaAsset[] = [],
+  crossRefs: Record<string, CrossReferenceTarget> = {},
 ): string {
   const isEn = input.mainLanguage === 'en';
   const chapterTitle = isEn ? draft.titleEn || draft.titleFa : draft.titleFa || draft.titleEn;
   const blocks = parseChapterBody(draft.body);
   const mediaById = new Map(mediaAssets.map((m) => [m.id, m]));
 
-  const out: string[] = [`% !TeX root=../main.tex`, `\\chapter{${escapeLatex(chapterTitle)}}`, ''];
+  const out: string[] = [
+    `% !TeX root=../main.tex`,
+    `\\chapter{${escapeLatex(chapterTitle)}}\\label{chap:${draft.id}}`,
+    '',
+  ];
 
   let eqCount = 0;
   let figCount = 0;
@@ -320,19 +431,22 @@ export function renderChapterDraftToLatex(
     } else if (block.type === 'heading3') {
       out.push(`\\subsection{${escapeLatex(block.text)}}`, '');
     } else if (block.type === 'paragraph') {
-      out.push(inlineTextToLatex(block.text), '');
+      out.push(inlineTextToLatex(block.text, crossRefs), '');
     } else if (block.type === 'quote') {
-      out.push(`\\begin{quote}`, inlineTextToLatex(block.text), `\\end{quote}`, '');
+      out.push(`\\begin{quote}`, inlineTextToLatex(block.text, crossRefs), `\\end{quote}`, '');
+    } else if (block.type === 'callout') {
+      const titleOpt = block.title ? `[${escapeLatex(block.title)}]` : '';
+      out.push(`\\begin{${block.kind}}${titleOpt}`, inlineTextToLatex(block.body, crossRefs), `\\end{${block.kind}}`, '');
     } else if (block.type === 'list') {
       out.push(`\\begin{itemize}`);
       for (const item of block.items) {
-        out.push(`\t\\item ${inlineTextToLatex(item)}`);
+        out.push(`\t\\item ${inlineTextToLatex(item, crossRefs)}`);
       }
       out.push(`\\end{itemize}`, '');
     } else if (block.type === 'orderedList') {
       out.push(`\\begin{enumerate}`);
       for (const item of block.items) {
-        out.push(`\t\\item ${inlineTextToLatex(item)}`);
+        out.push(`\t\\item ${inlineTextToLatex(item, crossRefs)}`);
       }
       out.push(`\\end{enumerate}`, '');
     } else if (block.type === 'math') {
@@ -370,7 +484,7 @@ export function renderChapterDraftToLatex(
         `\t\t\\hline`,
       );
       block.rows.forEach((row, rIdx) => {
-        const padded = Array.from({ length: colCount }, (_, cIdx) => inlineTextToLatex(row[cIdx] ?? ''));
+        const padded = Array.from({ length: colCount }, (_, cIdx) => inlineTextToLatex(row[cIdx] ?? '', crossRefs));
         const line = rIdx === 0 ? padded.map((c) => `\\textbf{${c}}`).join(' & ') : padded.join(' & ');
         out.push(`\t\t${line} \\\\`, `\t\t\\hline`);
       });
@@ -454,4 +568,43 @@ export function resolveChapterDrafts(input: ThesisFormInput): ThesisChapterDraft
     input.subjectFa,
     input.titleFa,
   );
+}
+
+export function createDefaultAppendixDrafts(lang: DocumentLanguage = 'fa'): ThesisChapterDraft[] {
+  if (lang === 'en') {
+    return [
+      {
+        id: 'appendix1',
+        titleFa: 'پیوست اول',
+        titleEn: 'Supplementary Proofs and Data',
+        body: '## Additional Experimental Details\nInclude supplementary tables, proofs, questionnaires, or source code listings here.',
+      },
+    ];
+  }
+  return [
+    {
+      id: 'appendix1',
+      titleFa: 'داده‌ها و کدهای تکمیلی پژوهش',
+      titleEn: 'Supplementary Data and Code',
+      body: '## جزئیات پیاده‌سازی و پرسشنامه‌ها\nدر این پیوست می‌توانید کدهای طولانی، جداول داده‌های خام، یا اثبات‌های ریاضی تکمیلی را قرار دهید.',
+    },
+  ];
+}
+
+export function resolveAppendixDrafts(input: ThesisFormInput): ThesisChapterDraft[] {
+  if (!input.includeAppendices) return [];
+  if (input.appendixDrafts && input.appendixDrafts.length > 0) {
+    return input.appendixDrafts;
+  }
+  return createDefaultAppendixDrafts(input.mainLanguage);
+}
+
+export function renderCustomGlossaryTex(terms: GlossaryTermItem[]): string {
+  if (!terms.length) return '';
+  return terms
+    .map((t) => {
+      const safeKey = t.key.replace(/[^a-zA-Z0-9_:-]/g, '') || 'Term';
+      return `\\newglossaryentry{${safeKey}}{name={${escapeLatex(t.fa)}},description={${escapeLatex(t.en)}}}`;
+    })
+    .join('\n');
 }

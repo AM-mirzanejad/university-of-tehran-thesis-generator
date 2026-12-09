@@ -218,19 +218,34 @@ export function App() {
 
       {/* Footer */}
       <footer className="no-print border-t border-slate-200 bg-white py-5 text-xs text-slate-600">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 space-y-2">
-          <p className="leading-5">{uiLang === 'fa' ? UNIVERSITY_CONFIG.disclaimerFa : UNIVERSITY_CONFIG.disclaimerEn}</p>
-          <p className="text-[11px] text-slate-500">
-            مجوز نرم‌افزار: GNU GPL-3.0 | مبتنی بر مخزن بالادستی{' '}
-            <a
-              href="https://github.com/CVL-UT/Tehran-Thesis-FNST"
-              target="_blank"
-              rel="noreferrer"
-              className="underline hover:text-slate-800"
-            >
-              CVL-UT/Tehran-Thesis-FNST
-            </a>
-          </p>
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1.5">
+            <p className="leading-5">{uiLang === 'fa' ? UNIVERSITY_CONFIG.disclaimerFa : UNIVERSITY_CONFIG.disclaimerEn}</p>
+            <p className="text-[11px] text-slate-500">
+              مجوز نرم‌افزار: GNU GPL-3.0 | مبتنی بر مخزن بالادستی{' '}
+              <a
+                href="https://github.com/CVL-UT/Tehran-Thesis-FNST"
+                target="_blank"
+                rel="noreferrer"
+                className="underline hover:text-slate-800"
+              >
+                CVL-UT/Tehran-Thesis-FNST
+              </a>
+            </p>
+          </div>
+          <a
+            href="https://github.com/AM-mirzanejad/university-of-tehran-thesis-generator"
+            target="_blank"
+            rel="noreferrer"
+            className="shrink-0 self-start sm:self-center rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1.5 transition hover:bg-slate-100"
+            title="Amirhosein Mirzanejad — AI Engineer"
+          >
+            <img
+              src="./brand/logo-horizontal.png"
+              alt="Amirhosein Mirzanejad — AI Engineer"
+              className="h-8 w-auto object-contain"
+            />
+          </a>
         </div>
       </footer>
 

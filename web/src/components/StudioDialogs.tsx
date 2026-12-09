@@ -1,7 +1,25 @@
 import katex from 'katex';
-import { BarChart3, BookMarked, MessageSquareQuote, Plus, Sigma, Table2, X } from 'lucide-react';
+import {
+  BarChart3,
+  BookMarked,
+  Image as ImageIcon,
+  Link2,
+  MessageSquareQuote,
+  Plus,
+  Sigma,
+  Sparkles,
+  Table2,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CustomReferenceItem, ThesisMediaAsset } from '@generator/index';
+import type {
+  CalloutKind,
+  CrossReferenceTarget,
+  CustomReferenceItem,
+  GlossaryTermItem,
+  ThesisMediaAsset,
+} from '@generator/index';
 
 interface MathModalProps {
   open: boolean;
@@ -105,13 +123,22 @@ interface ChartModalProps {
 
 export function ChartModal({ open, onClose, onInsertChart }: ChartModalProps) {
   const [title, setTitle] = useState('مقایسهٔ دقت مدل‌ها (درصد)');
-  const [chartType, setChartType] = useState<'bar' | 'line' | 'pie'>('bar');
-  const [labelsRaw, setLabelsRaw] = useState('مدل پایه, روش ۱, روش ۲, روش پیشنهادی');
+  const [chartType, setChartType] = useState<'bar' | 'line' | 'pie' | 'scatter'>('bar');
+  const [labelsRaw, setLabelsRaw] = useState('آزمایش ۱, آزمایش ۲, آزمایش ۳, آزمایش ۴');
   const [valuesRaw, setValuesRaw] = useState('78, 84, 88, 94.5');
+  const [values2Raw, setValues2Raw] = useState('');
+  const [series1Name, setSeries1Name] = useState('روش پیشنهادی');
+  const [series2Name, setSeries2Name] = useState('روش پایه');
+  const [xAxisLabel, setXAxisLabel] = useState('');
+  const [yAxisLabel, setYAxisLabel] = useState('');
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const labels = labelsRaw.split(',').map((s) => s.trim()).filter(Boolean);
-  const values = valuesRaw.split(',').map((s) => Number(s.trim()) || 0);
+  const labels = useMemo(() => labelsRaw.split(',').map((s) => s.trim()).filter(Boolean), [labelsRaw]);
+  const values = useMemo(() => valuesRaw.split(',').map((s) => Number(s.trim()) || 0), [valuesRaw]);
+  const values2 = useMemo(
+    () => (values2Raw.trim() ? values2Raw.split(',').map((s) => Number(s.trim()) || 0) : []),
+    [values2Raw],
+  );
 
   useEffect(() => {
     if (!open || !canvasRef.current) return;
@@ -126,18 +153,33 @@ export function ChartModal({ open, onClose, onInsertChart }: ChartModalProps) {
 
     // Title
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 18px Vazirmatn, sans-serif';
+    ctx.font = 'bold 17px Vazirmatn, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(title, w / 2, 34);
+    ctx.fillText(title, w / 2, 30);
 
-    const padLeft = 65;
+    const hasSecond = values2.length > 0 && chartType !== 'pie';
+    if (hasSecond) {
+      ctx.font = '12px Vazirmatn, sans-serif';
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(w / 2 - 130, 42, 12, 12);
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'left';
+      ctx.fillText(series1Name || 'سری ۱', w / 2 - 112, 52);
+
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(w / 2 + 20, 42, 12, 12);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText(series2Name || 'سری ۲', w / 2 + 38, 52);
+    }
+
+    const padLeft = 68;
     const padRight = 35;
-    const padTop = 60;
-    const padBottom = 60;
+    const padTop = hasSecond ? 72 : 55;
+    const padBottom = xAxisLabel ? 72 : 55;
     const plotW = w - padLeft - padRight;
     const plotH = h - padTop - padBottom;
 
-    const maxVal = Math.max(10, ...values) * 1.15;
+    const maxVal = Math.max(10, ...values, ...values2) * 1.15;
 
     if (chartType === 'pie') {
       const palette = ['#0284c7', '#0f172a', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444'];
@@ -171,7 +213,7 @@ export function ChartModal({ open, onClose, onInsertChart }: ChartModalProps) {
     // Grid lines
     ctx.strokeStyle = '#e2e8f0';
     ctx.lineWidth = 1;
-    ctx.font = '12px sans-serif';
+    ctx.font = '11px sans-serif';
     ctx.fillStyle = '#475569';
     ctx.textAlign = 'right';
     for (let t = 0; t <= 4; t++) {
@@ -193,53 +235,92 @@ export function ChartModal({ open, onClose, onInsertChart }: ChartModalProps) {
     ctx.lineTo(padLeft + plotW, padTop + plotH);
     ctx.stroke();
 
+    if (yAxisLabel) {
+      ctx.save();
+      ctx.translate(18, padTop + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 12px Vazirmatn, sans-serif';
+      ctx.fillStyle = '#334155';
+      ctx.fillText(yAxisLabel, 0, 0);
+      ctx.restore();
+    }
+    if (xAxisLabel) {
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 12px Vazirmatn, sans-serif';
+      ctx.fillStyle = '#334155';
+      ctx.fillText(xAxisLabel, padLeft + plotW / 2, h - 12);
+    }
+
     const n = Math.max(1, labels.length);
     const step = plotW / n;
 
     if (chartType === 'bar') {
-      const barW = Math.min(54, step * 0.55);
+      const barW = hasSecond ? Math.min(34, step * 0.34) : Math.min(54, step * 0.55);
       labels.forEach((lbl, i) => {
         const val = values[i] ?? 0;
         const barH = (val / maxVal) * plotH;
-        const x = padLeft + i * step + (step - barW) / 2;
-        const y = padTop + plotH - barH;
-        ctx.fillStyle = i === labels.length - 1 ? '#0284c7' : '#334155';
-        ctx.fillRect(x, y, barW, barH);
+        const baseX = padLeft + i * step + step / 2;
+        const x1 = hasSecond ? baseX - barW - 2 : baseX - barW / 2;
+        const y1 = padTop + plotH - barH;
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(x1, y1, barW, barH);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(val), x1 + barW / 2, y1 - 5);
+
+        if (hasSecond) {
+          const val2 = values2[i] ?? 0;
+          const barH2 = (val2 / maxVal) * plotH;
+          const x2 = baseX + 2;
+          const y2 = padTop + plotH - barH2;
+          ctx.fillStyle = '#64748b';
+          ctx.fillRect(x2, y2, barW, barH2);
+          ctx.fillStyle = '#334155';
+          ctx.fillText(String(val2), x2 + barW / 2, y2 - 5);
+        }
 
         ctx.fillStyle = '#0f172a';
-        ctx.font = 'bold 12px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(String(val), x + barW / 2, y - 6);
-
         ctx.font = '12px Vazirmatn, sans-serif';
-        ctx.fillText(lbl, x + barW / 2, padTop + plotH + 24);
+        ctx.fillText(lbl, baseX, padTop + plotH + 22);
       });
     } else {
-      ctx.strokeStyle = '#0284c7';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      const pts: Array<[number, number]> = labels.map((_lbl, i) => {
-        const val = values[i] ?? 0;
-        const x = padLeft + i * step + step / 2;
-        const y = padTop + plotH - (val / maxVal) * plotH;
-        return [x, y];
-      });
-      pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-      ctx.stroke();
+      const drawSeries = (vals: number[], stroke: string, dotColor: string, connect: boolean) => {
+        const pts: Array<[number, number]> = labels.map((_lbl, i) => {
+          const val = vals[i] ?? 0;
+          return [padLeft + i * step + step / 2, padTop + plotH - (val / maxVal) * plotH];
+        });
+        if (connect) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+          ctx.stroke();
+        }
+        pts.forEach(([x, y], i) => {
+          ctx.fillStyle = dotColor;
+          ctx.beginPath();
+          ctx.arc(x, y, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(String(vals[i] ?? 0), x, y - 9);
+        });
+      };
 
-      pts.forEach(([x, y], i) => {
+      drawSeries(values, '#0284c7', '#0284c7', chartType === 'line');
+      if (hasSecond) {
+        drawSeries(values2, '#64748b', '#475569', chartType === 'line');
+      }
+      labels.forEach((lbl, i) => {
         ctx.fillStyle = '#0f172a';
-        ctx.beginPath();
-        ctx.arc(x, y, 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.font = 'bold 12px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(String(values[i] ?? 0), x, y - 10);
         ctx.font = '12px Vazirmatn, sans-serif';
-        ctx.fillText(labels[i], x, padTop + plotH + 24);
+        ctx.textAlign = 'center';
+        ctx.fillText(lbl, padLeft + i * step + step / 2, padTop + plotH + 22);
       });
     }
-  }, [open, title, chartType, labelsRaw, valuesRaw, labels, values]);
+  }, [open, title, chartType, labels, values, values2, series1Name, series2Name, xAxisLabel, yAxisLabel]);
 
   if (!open) return null;
 
@@ -254,7 +335,7 @@ export function ChartModal({ open, onClose, onInsertChart }: ChartModalProps) {
         mimeType: 'image/png',
         dataBase64: dataUrl,
         width: 640,
-        height: 380,
+        height: 360,
       },
       title.trim() || 'نمودار نتایج',
     );
@@ -263,18 +344,18 @@ export function ChartModal({ open, onClose, onInsertChart }: ChartModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl overflow-hidden">
+      <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
         <div className="flex items-center justify-between bg-slate-900 px-5 py-3.5 text-white">
           <span className="inline-flex items-center gap-2 text-sm font-bold">
             <BarChart3 className="h-4 w-4 text-sky-300" />
-            <span>ساخت نمودار علمی و درج خودکار در پایان‌نامه</span>
+            <span>نمودارساز علمی پیشرفته (مقایسه‌ای + محورها)</span>
           </span>
           <button type="button" onClick={onClose} className="rounded-lg p-1 hover:bg-white/10">
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-5 space-y-3 overflow-y-auto">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">عنوان نمودار</label>
@@ -282,23 +363,24 @@ export function ChartModal({ open, onClose, onInsertChart }: ChartModalProps) {
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
               />
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">نوع نمودار</label>
               <select
                 value={chartType}
-                onChange={(e) => setChartType(e.target.value as 'bar' | 'line' | 'pie')}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                onChange={(e) => setChartType(e.target.value as 'bar' | 'line' | 'pie' | 'scatter')}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
               >
                 <option value="bar">میله‌ای (Bar Chart)</option>
                 <option value="line">خطی (Line Chart)</option>
                 <option value="pie">دایره‌ای (Pie Chart)</option>
+                <option value="scatter">نقطه‌ای / پراکندگی (Scatter)</option>
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">برچسب محور افقی (با کاما جدا کنید)</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">برچسب محور افقی (با کاما)</label>
               <input
                 type="text"
                 value={labelsRaw}
@@ -307,7 +389,7 @@ export function ChartModal({ open, onClose, onInsertChart }: ChartModalProps) {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">مقادیر عددی (با کاما جدا کنید)</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">مقادیر سری ۱ ({series1Name})</label>
               <input
                 type="text"
                 dir="ltr"
@@ -316,6 +398,52 @@ export function ChartModal({ open, onClose, onInsertChart }: ChartModalProps) {
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
               />
             </div>
+            {chartType !== 'pie' && (
+              <>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">نام و مقادیر سری ۲ (اختیاری، برای مقایسه)</label>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={series2Name}
+                      onChange={(e) => setSeries2Name(e.target.value)}
+                      placeholder="روش پایه"
+                      className="w-24 rounded-xl border border-slate-300 px-2 py-2 text-xs"
+                    />
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={values2Raw}
+                      onChange={(e) => setValues2Raw(e.target.value)}
+                      placeholder="70, 76, 81, 86"
+                      className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">عنوان محور X</label>
+                    <input
+                      type="text"
+                      value={xAxisLabel}
+                      onChange={(e) => setXAxisLabel(e.target.value)}
+                      placeholder="مثال: مراحل آزمایش"
+                      className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">عنوان محور Y</label>
+                    <input
+                      type="text"
+                      value={yAxisLabel}
+                      onChange={(e) => setYAxisLabel(e.target.value)}
+                      placeholder="مثال: دقت (%)"
+                      className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-2 flex justify-center">
@@ -344,28 +472,48 @@ interface TableModalProps {
 
 export function TableModal({ open, onClose, onInsertTable }: TableModalProps) {
   const [caption, setCaption] = useState('مقایسهٔ نتایج آزمایش');
-  const [rawData, setRawData] = useState('روش\tدقت (%)\tخطا\nمدل پایه\t85.2\t0.14\nمدل پیشنهادی\t93.8\t0.06');
+  const [grid, setGrid] = useState<string[][]>([
+    ['روش', 'دقت (%)', 'خطا'],
+    ['مدل پایه', '85.2', '0.14'],
+    ['مدل پیشنهادی', '93.8', '0.06'],
+  ]);
+  const [pasteBox, setPasteBox] = useState('');
+  const [showPaste, setShowPaste] = useState(false);
 
-  const previewRows = useMemo(() => {
-    const lines = rawData.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (!open) return null;
+
+  const updateCell = (r: number, c: number, val: string) => {
+    setGrid((prev) => prev.map((row, rIdx) => (rIdx === r ? row.map((cell, cIdx) => (cIdx === c ? val : cell)) : row)));
+  };
+
+  const addRow = () => setGrid((prev) => [...prev, Array(prev[0]?.length ?? 3).fill('')]);
+  const removeRow = () => setGrid((prev) => (prev.length > 2 ? prev.slice(0, -1) : prev));
+  const addCol = () => setGrid((prev) => prev.map((row, idx) => [...row, idx === 0 ? `ستون ${row.length + 1}` : '']));
+  const removeCol = () => setGrid((prev) => (prev[0].length > 2 ? prev.map((r) => r.slice(0, -1)) : prev));
+
+  const applyPaste = (raw: string) => {
+    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) return;
     const delimiter = lines.some((l) => l.includes('\t')) ? '\t' : '|';
-    return lines.map((l) =>
+    const parsed = lines.map((l) =>
       l
         .split(delimiter)
         .map((c) => c.trim())
         .filter((c, idx, arr) => !(delimiter === '|' && (idx === 0 || idx === arr.length - 1) && c === '')),
     );
-  }, [rawData]);
-
-  if (!open) return null;
+    const colCount = Math.max(1, ...parsed.map((r) => r.length));
+    setGrid(parsed.map((r) => Array.from({ length: colCount }, (_, i) => r[i] ?? '')));
+    setPasteBox('');
+    setShowPaste(false);
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-xl rounded-2xl bg-white shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between bg-slate-900 px-5 py-3.5 text-white">
           <span className="inline-flex items-center gap-2 text-sm font-bold">
             <Table2 className="h-4 w-4 text-sky-300" />
-            <span>ساخت و درج جدول (پشتیبانی از کپی–پیست اکسل)</span>
+            <span>ویرایشگر جدول صفحه‌گسترده (همراه با Paste از اکسل)</span>
           </span>
           <button type="button" onClick={onClose} className="rounded-lg p-1 hover:bg-white/10">
             <X className="h-4 w-4" />
@@ -373,45 +521,81 @@ export function TableModal({ open, onClose, onInsertTable }: TableModalProps) {
         </div>
 
         <div className="p-5 space-y-4 overflow-y-auto">
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">عنوان جدول</label>
-            <input
-              type="text"
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              سلول‌های جدول را از اکسل یا ورد اینجا Paste کنید (یا با Tab / | جدا کنید):
-            </label>
-            <textarea
-              rows={4}
-              value={rawData}
-              onChange={(e) => setRawData(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 p-3 text-xs font-mono"
-            />
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div className="flex-1 min-w-[200px]">
+              <label className="mb-1 block text-xs font-semibold text-slate-700">عنوان جدول</label>
+              <input
+                type="text"
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowPaste((v) => !v)}
+              className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-900 hover:bg-sky-100"
+            >
+              {showPaste ? 'بستن کادر Paste اکسل' : 'وارد کردن سریع از اکسل/ورد'}
+            </button>
           </div>
 
-          {previewRows.length > 0 && (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 overflow-x-auto">
-              <span className="mb-2 block text-[11px] font-semibold text-slate-500">پیش‌نمایش جدول:</span>
-              <table className="w-full border-collapse text-xs bg-white">
-                <tbody>
-                  {previewRows.map((row, rIdx) => (
-                    <tr key={rIdx} className={rIdx === 0 ? 'bg-slate-100 font-bold' : ''}>
-                      {row.map((cell, cIdx) => (
-                        <td key={cIdx} className="border border-slate-300 px-2.5 py-1.5 text-center">
-                          {cell}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          {showPaste && (
+            <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-3 space-y-2">
+              <textarea
+                rows={4}
+                value={pasteBox}
+                onChange={(e) => setPasteBox(e.target.value)}
+                placeholder="جدول را از Excel یا Word کپی و اینجا Paste کنید..."
+                className="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs font-mono"
+              />
+              <button
+                type="button"
+                onClick={() => applyPaste(pasteBox)}
+                className="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-bold text-white"
+              >
+                تبدیل به جدول قابل ویرایش
+              </button>
             </div>
           )}
+
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" onClick={addRow} className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold hover:bg-slate-200">
+              + سطر جدید
+            </button>
+            <button type="button" onClick={addCol} className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold hover:bg-slate-200">
+              + ستون جدید
+            </button>
+            <button type="button" onClick={removeRow} className="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100">
+              - حذف سطر آخر
+            </button>
+            <button type="button" onClick={removeCol} className="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100">
+              - حذف ستون آخر
+            </button>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full border-collapse text-xs">
+              <tbody>
+                {grid.map((row, rIdx) => (
+                  <tr key={rIdx} className={rIdx === 0 ? 'bg-slate-100' : 'bg-white'}>
+                    {row.map((cell, cIdx) => (
+                      <td key={cIdx} className="border border-slate-200 p-1">
+                        <input
+                          type="text"
+                          value={cell}
+                          onChange={(e) => updateCell(rIdx, cIdx, e.target.value)}
+                          className={`w-full min-w-[80px] rounded px-2 py-1 text-center focus:bg-sky-50 focus:outline-none ${
+                            rIdx === 0 ? 'font-bold bg-transparent' : 'bg-transparent'
+                          }`}
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
           <div className="flex justify-end gap-2">
             <button type="button" onClick={onClose} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold">
@@ -420,7 +604,8 @@ export function TableModal({ open, onClose, onInsertTable }: TableModalProps) {
             <button
               type="button"
               onClick={() => {
-                onInsertTable(caption, rawData);
+                const tsv = grid.map((r) => r.map((c) => c.trim() || '-').join('\t')).join('\n');
+                onInsertTable(caption, tsv);
                 onClose();
               }}
               className="rounded-xl bg-slate-900 px-5 py-2 text-xs font-bold text-white hover:bg-slate-800"
@@ -500,9 +685,11 @@ interface CiteGlossaryModalProps {
   open: boolean;
   onClose: () => void;
   references: CustomReferenceItem[];
+  glossaryTerms: GlossaryTermItem[];
   onAddReference: (ref: CustomReferenceItem) => void;
+  onAddGlossaryTerm: (term: GlossaryTermItem) => void;
   onInsertCite: (key: string) => void;
-  onInsertGlossary: (term: string) => void;
+  onInsertGlossary: (termKey: string) => void;
 }
 
 const BUILTIN_REF_KEYS = [
@@ -515,7 +702,9 @@ export function CiteGlossaryModal({
   open,
   onClose,
   references,
+  glossaryTerms,
   onAddReference,
+  onAddGlossaryTerm,
   onInsertCite,
   onInsertGlossary,
 }: CiteGlossaryModalProps) {
@@ -524,7 +713,9 @@ export function CiteGlossaryModal({
   const [title, setTitle] = useState('');
   const [venue, setVenue] = useState('');
   const [year, setYear] = useState('۱۴۰۴');
-  const [glsTerm, setGlsTerm] = useState('Optimization');
+  const [glsKey, setGlsKey] = useState('Optimization');
+  const [glsFa, setGlsFa] = useState('بهینه‌سازی');
+  const [glsEn, setGlsEn] = useState('Optimization');
 
   if (!open) return null;
 
@@ -662,33 +853,284 @@ export function CiteGlossaryModal({
               </div>
             </>
           ) : (
-            <div className="space-y-3">
-              <label className="block text-xs font-semibold text-slate-700">
-                شناسهٔ واژهٔ تخصصی انگلیسی (مثال: Optimization یا NeuralNetwork):
-              </label>
-              <input
-                type="text"
-                dir="ltr"
-                value={glsTerm}
-                onChange={(e) => setGlsTerm(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono"
-              />
+            <div className="space-y-4">
+              {glossaryTerms.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-bold text-slate-700">واژه‌های ثبت‌شده (برای درج کلیک کنید):</p>
+                  <div className="max-h-32 space-y-1 overflow-y-auto">
+                    {glossaryTerms.map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => {
+                          onInsertGlossary(g.key);
+                          onClose();
+                        }}
+                        className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs hover:bg-sky-50"
+                      >
+                        <span>
+                          <strong>{g.fa}</strong> — {g.en}
+                        </span>
+                        <span className="font-mono text-[10px] text-sky-700">{g.key}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid gap-2 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-700">شناسه (انگلیسی بدون فاصله)</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={glsKey}
+                    onChange={(e) => setGlsKey(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-700">واژه فارسی</label>
+                  <input
+                    type="text"
+                    value={glsFa}
+                    onChange={(e) => setGlsFa(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-700">معادل انگلیسی</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={glsEn}
+                    onChange={(e) => setGlsEn(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={onClose} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold">
                   انصراف
                 </button>
                 <button
                   type="button"
-                  disabled={!glsTerm.trim()}
+                  disabled={!glsKey.trim()}
                   onClick={() => {
-                    onInsertGlossary(glsTerm.trim().replace(/\s+/g, ''));
+                    const cleanKey = glsKey.trim().replace(/[^a-zA-Z0-9_:-]/g, '') || 'Term';
+                    if (glsFa.trim() && glsEn.trim()) {
+                      onAddGlossaryTerm({ id: cleanKey, key: cleanKey, fa: glsFa.trim(), en: glsEn.trim() });
+                    }
+                    onInsertGlossary(cleanKey);
                     onClose();
                   }}
                   className="rounded-xl bg-slate-900 px-5 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
                 >
-                  درج اصطلاح در متن
+                  ثبت در واژه‌نامه و درج در متن
                 </button>
               </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface CalloutModalProps {
+  open: boolean;
+  onClose: () => void;
+  onInsertCallout: (kind: CalloutKind, title: string, body: string) => void;
+}
+
+export function CalloutModal({ open, onClose, onInsertCallout }: CalloutModalProps) {
+  const [kind, setKind] = useState<CalloutKind>('theorem');
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between bg-slate-900 px-5 py-3.5 text-white">
+          <span className="inline-flex items-center gap-2 text-sm font-bold">
+            <Sparkles className="h-4 w-4 text-sky-300" />
+            <span>درج کادر علمی (قضیه، تعریف، لم، مثال، ملاحظه)</span>
+          </span>
+          <button type="button" onClick={onClose} className="rounded-lg p-1 hover:bg-white/10">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="p-5 space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">نوع کادر علمی</label>
+              <select
+                value={kind}
+                onChange={(e) => setKind(e.target.value as CalloutKind)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+              >
+                <option value="theorem">قضیه (Theorem)</option>
+                <option value="definition">تعریف (Definition)</option>
+                <option value="lemma">لم (Lemma)</option>
+                <option value="example">مثال (Example)</option>
+                <option value="remark">ملاحظه / نکته (Remark)</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">عنوان (اختیاری)</label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="مثال: همگرایی الگوریتم"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">متن قضیه / تعریف / مثال:</label>
+            <textarea
+              rows={4}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="متن کامل را بنویسید (پشتیبانی از فرمول $...$ و متن پررنگ)..."
+              className="w-full rounded-xl border border-slate-300 p-3 text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={onClose} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold">
+              انصراف
+            </button>
+            <button
+              type="button"
+              disabled={!body.trim()}
+              onClick={() => {
+                onInsertCallout(kind, title.trim(), body.trim());
+                setTitle('');
+                setBody('');
+                onClose();
+              }}
+              className="rounded-xl bg-slate-900 px-5 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              درج در فصل
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface CrossRefModalProps {
+  open: boolean;
+  onClose: () => void;
+  targets: CrossReferenceTarget[];
+  onInsertRef: (targetKey: string) => void;
+}
+
+export function CrossRefModal({ open, onClose, targets, onInsertRef }: CrossRefModalProps) {
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+        <div className="flex items-center justify-between bg-slate-900 px-5 py-3.5 text-white">
+          <span className="inline-flex items-center gap-2 text-sm font-bold">
+            <Link2 className="h-4 w-4 text-sky-300" />
+            <span>ارجاع متقابل هوشمند (شکل، جدول، معادله، فصل)</span>
+          </span>
+          <button type="button" onClick={onClose} className="rounded-lg p-1 hover:bg-white/10">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="p-5 space-y-2 overflow-y-auto">
+          {targets.length === 0 ? (
+            <p className="text-xs text-slate-500">هنوز شکل، جدول یا معادله‌ای در فصل‌ها وجود ندارد.</p>
+          ) : (
+            targets.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => {
+                  onInsertRef(t.key);
+                  onClose();
+                }}
+                className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-right text-xs hover:bg-sky-50 hover:border-sky-300"
+              >
+                <span className="font-bold text-slate-900">{t.label}</span>
+                <span className="max-w-[60%] truncate text-slate-600">{t.caption}</span>
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface MediaManagerModalProps {
+  open: boolean;
+  onClose: () => void;
+  mediaAssets: ThesisMediaAsset[];
+  onInsertMedia: (asset: ThesisMediaAsset) => void;
+  onDeleteMedia: (id: string) => void;
+}
+
+export function MediaManagerModal({ open, onClose, mediaAssets, onInsertMedia, onDeleteMedia }: MediaManagerModalProps) {
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+        <div className="flex items-center justify-between bg-slate-900 px-5 py-3.5 text-white">
+          <span className="inline-flex items-center gap-2 text-sm font-bold">
+            <ImageIcon className="h-4 w-4 text-sky-300" />
+            <span>گالری تصاویر و نمودارهای پروژه ({mediaAssets.length})</span>
+          </span>
+          <button type="button" onClick={onClose} className="rounded-lg p-1 hover:bg-white/10">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="p-5 overflow-y-auto">
+          {mediaAssets.length === 0 ? (
+            <p className="py-8 text-center text-xs text-slate-500">
+              هنوز تصویر یا نموداری در این پروژه اضافه نشده است. از دکمه‌های «درج تصویر» یا «ساخت نمودار» استفاده کنید.
+            </p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {mediaAssets.map((m) => (
+                <div key={m.id} className="rounded-xl border border-slate-200 p-3 space-y-2">
+                  <img src={m.dataBase64} alt={m.filename} className="h-32 w-full rounded-lg bg-slate-50 object-contain" />
+                  <div className="flex items-center justify-between text-[11px] text-slate-600">
+                    <span className="truncate font-mono">{m.filename}</span>
+                    <span>
+                      {m.width ?? '?'}×{m.height ?? '?'}
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onInsertMedia(m);
+                        onClose();
+                      }}
+                      className="flex-1 rounded-lg bg-slate-900 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
+                    >
+                      درج در فصل جاری
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteMedia(m.id)}
+                      className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-rose-600 hover:bg-rose-50"
+                      title="حذف از پروژه"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>

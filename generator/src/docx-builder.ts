@@ -19,10 +19,14 @@ import {
   convertMillimetersToTwip,
 } from 'docx';
 import {
+  extractCrossReferenceTargets,
   extractDocumentOutline,
   parseChapterBody,
   parseInlineTokens,
+  resolveAppendixDrafts,
   resolveChapterDrafts,
+  type CalloutKind,
+  type CrossReferenceTarget,
 } from './chapter-parser.js';
 import { getDegreeProfile, getFacultyProfile } from './profiles.js';
 import type { AssetBundle, ThesisFormInput, ThesisMediaAsset } from './types.js';
@@ -134,6 +138,17 @@ function simpleBorderedTable(rows: string[][], rtl = true): Table {
   });
 }
 
+function calloutTitleFa(kind: CalloutKind, isEn: boolean): string {
+  const map: Record<CalloutKind, [string, string]> = {
+    theorem: ['قضیه', 'Theorem'],
+    definition: ['تعریف', 'Definition'],
+    lemma: ['لم', 'Lemma'],
+    example: ['مثال', 'Example'],
+    remark: ['ملاحظه', 'Remark'],
+  };
+  return isEn ? map[kind][1] : map[kind][0];
+}
+
 function buildInlineRuns(
   text: string,
   opts: {
@@ -142,6 +157,7 @@ function buildInlineRuns(
     font?: string;
     bold?: boolean;
     prefix?: string;
+    crossRefs?: Record<string, CrossReferenceTarget>;
   },
   registerFootnote: (fnText: string) => number,
 ): Array<TextRun | FootnoteReferenceRun> {
@@ -175,6 +191,9 @@ function buildInlineRuns(
       runs.push(new TextRun({ text: `[${tok.key}]`, bold: true, size, font, rightToLeft: false }));
     } else if (tok.type === 'gls') {
       runs.push(new TextRun({ text: tok.key, italics: true, size, font, rightToLeft: false }));
+    } else if (tok.type === 'ref') {
+      const resolved = opts.crossRefs?.[tok.target]?.label ?? tok.target;
+      runs.push(new TextRun({ text: resolved, bold: true, size, font, rightToLeft: isRtl }));
     } else if (tok.type === 'fn') {
       const fnId = registerFootnote(tok.text);
       runs.push(new FootnoteReferenceRun(fnId));
@@ -193,6 +212,7 @@ function pInline(
     spacingBefore?: number;
     align?: (typeof AlignmentType)[keyof typeof AlignmentType];
     prefix?: string;
+    crossRefs?: Record<string, CrossReferenceTarget>;
   },
   registerFootnote: (fnText: string) => number,
 ): Paragraph {
@@ -205,7 +225,11 @@ function pInline(
       before: opts.spacingBefore ?? 0,
       line: 320,
     },
-    children: buildInlineRuns(text, { rtl: isRtl, size: opts.size, prefix: opts.prefix }, registerFootnote),
+    children: buildInlineRuns(
+      text,
+      { rtl: isRtl, size: opts.size, prefix: opts.prefix, crossRefs: opts.crossRefs },
+      registerFootnote,
+    ),
   });
 }
 
@@ -221,7 +245,9 @@ export async function createThesisDocxBytes(
   const fullNameFa = [input.firstNameFa, input.lastNameFa].filter(Boolean).join(' ') || 'نام دانشجو';
   const fullNameEn = [input.firstNameEn, input.lastNameEn].filter(Boolean).join(' ') || 'Student Name';
   const chapters = resolveChapterDrafts(input);
+  const appendices = resolveAppendixDrafts(input);
   const outline = extractDocumentOutline(chapters, input.mainLanguage);
+  const crossRefs = extractCrossReferenceTargets(chapters, input.mainLanguage);
   const mediaById = new Map<string, ThesisMediaAsset>((input.mediaAssets ?? []).map((m) => [m.id, m]));
 
   const logoFaBytes = assets.binaryFiles['img/logo.png'];
@@ -415,18 +441,23 @@ export async function createThesisDocxBytes(
           }),
         );
       } else if (block.type === 'paragraph') {
-        children.push(pInline(block.text, { rtl: !isEnMain }, registerFootnote));
+        children.push(pInline(block.text, { rtl: !isEnMain, crossRefs }, registerFootnote));
+      } else if (block.type === 'callout') {
+        const headingLabel = `${calloutTitleFa(block.kind, isEnMain)}${block.title ? ` (${block.title})` : ''}: `;
+        children.push(
+          pInline(block.body, { rtl: !isEnMain, size: 24, spacingBefore: 120, spacingAfter: 160, prefix: headingLabel, crossRefs }, registerFootnote),
+        );
       } else if (block.type === 'quote') {
         children.push(
-          pInline(block.text, { rtl: !isEnMain, size: 24, spacingBefore: 100, spacingAfter: 140, prefix: '«' }, registerFootnote),
+          pInline(block.text, { rtl: !isEnMain, size: 24, spacingBefore: 100, spacingAfter: 140, prefix: '«', crossRefs }, registerFootnote),
         );
       } else if (block.type === 'list') {
         for (const item of block.items) {
-          children.push(pInline(item, { rtl: !isEnMain, size: 24, spacingAfter: 80, prefix: '• ' }, registerFootnote));
+          children.push(pInline(item, { rtl: !isEnMain, size: 24, spacingAfter: 80, prefix: '• ', crossRefs }, registerFootnote));
         }
       } else if (block.type === 'orderedList') {
         block.items.forEach((item, idx) => {
-          children.push(pInline(item, { rtl: !isEnMain, size: 24, spacingAfter: 80, prefix: `${idx + 1}. ` }, registerFootnote));
+          children.push(pInline(item, { rtl: !isEnMain, size: 24, spacingAfter: 80, prefix: `${idx + 1}. `, crossRefs }, registerFootnote));
         });
       } else if (block.type === 'math') {
         eqNum += 1;
@@ -485,15 +516,57 @@ export async function createThesisDocxBytes(
   // 9. References
   if ((input.customReferences?.length ?? 0) > 0) {
     children.push(new Paragraph({ children: [new PageBreak()] }));
-    children.push(pRtl('فهرست منابع و مآخذ', { bold: true, size: 32, spacingAfter: 180 }));
+    children.push(pRtl(isEnMain ? 'References' : 'فهرست منابع و مآخذ', { bold: true, size: 32, spacingAfter: 180, rtl: !isEnMain }));
     input.customReferences.forEach((ref, idx) => {
       children.push(
         pRtl(`[${idx + 1}] ${ref.author} (${ref.year}). ${ref.title}. ${ref.venue}.`, {
           size: 24,
           spacingAfter: 100,
+          rtl: !isEnMain,
         }),
       );
     });
+  }
+
+  // 9b. Appendices
+  if (appendices.length > 0) {
+    const appLettersFa = ['الف', 'ب', 'پ', 'ت', 'ث', 'ج'];
+    appendices.forEach((app, aIdx) => {
+      const appTitle = isEnMain ? app.titleEn || app.titleFa : app.titleFa || app.titleEn;
+      const appLabel = isEnMain ? `Appendix ${String.fromCharCode(65 + aIdx)}` : `پیوست ${appLettersFa[aIdx] ?? aIdx + 1}`;
+      children.push(new Paragraph({ children: [new PageBreak()] }));
+      children.push(
+        pRtl(`${appLabel}: ${appTitle}`, {
+          bold: true,
+          size: 32,
+          heading: HeadingLevel.HEADING_1,
+          spacingAfter: 200,
+          rtl: !isEnMain,
+        }),
+      );
+      for (const block of parseChapterBody(app.body)) {
+        if (block.type === 'heading2') {
+          children.push(pRtl(block.text, { bold: true, size: 28, heading: HeadingLevel.HEADING_2, spacingBefore: 160, spacingAfter: 100, rtl: !isEnMain }));
+        } else if (block.type === 'paragraph') {
+          children.push(pInline(block.text, { rtl: !isEnMain, crossRefs }, registerFootnote));
+        } else if (block.type === 'code') {
+          children.push(pRtl(block.code, { size: 20, align: AlignmentType.LEFT, font: 'Courier New', rtl: false }));
+        } else if (block.type === 'table') {
+          children.push(simpleBorderedTable(block.rows, !isEnMain));
+        }
+      }
+    });
+  }
+
+  // 9c. Glossary
+  if ((input.glossaryTerms?.length ?? 0) > 0) {
+    children.push(new Paragraph({ children: [new PageBreak()] }));
+    children.push(pRtl(isEnMain ? 'Glossary' : 'واژه‌نامه فارسی به انگلیسی', { bold: true, size: 32, spacingAfter: 180, rtl: !isEnMain }));
+    const glsRows: string[][] = [[isEnMain ? 'Term' : 'واژه فارسی', isEnMain ? 'Description' : 'معادل انگلیسی']];
+    for (const g of input.glossaryTerms ?? []) {
+      glsRows.push([g.fa, g.en]);
+    }
+    children.push(simpleBorderedTable(glsRows, !isEnMain));
   }
 
   // 10. English Abstract & English Title Page

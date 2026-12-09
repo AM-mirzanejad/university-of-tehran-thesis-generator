@@ -1,5 +1,9 @@
 import { getChaptersForProfile, getFacultyProfile, UNIVERSITY_CONFIG } from './profiles.js';
-import { renderChapterDraftToLatex } from './chapter-parser.js';
+import {
+  extractCrossReferenceTargets,
+  renderChapterDraftToLatex,
+  renderCustomGlossaryTex,
+} from './chapter-parser.js';
 import {
   renderCommandsTex,
   renderCustomBibEntries,
@@ -44,14 +48,22 @@ export function buildThesisProject(input: ThesisFormInput, assets: AssetBundle):
 
   if (input.includeGlossaries || input.includeAcronyms) {
     files['tex/glossaries-settings.tex'] = assets.glossariesSettingsText;
-    files['tex/words.tex'] = assets.wordsTexText;
+    const customGls = renderCustomGlossaryTex(input.glossaryTerms ?? []);
+    files['tex/words.tex'] = customGls
+      ? `${assets.wordsTexText.trimEnd()}\n\n% --- Added via Tehran Thesis Online Studio ---\n${customGls}\n`
+      : assets.wordsTexText;
     files['tex/acronyms.tex'] = assets.acronymsTexText;
   }
 
   // Degree- & discipline-aware chapters (use student's online studio drafts if edited)
+  const crossRefs =
+    input.chapterDrafts && input.chapterDrafts.length > 0
+      ? extractCrossReferenceTargets(input.chapterDrafts, input.mainLanguage)
+      : {};
+
   if (input.chapterDrafts && input.chapterDrafts.length > 0) {
     input.chapterDrafts.forEach((draft) => {
-      files[`tex/${draft.id}.tex`] = renderChapterDraftToLatex(draft, input, input.mediaAssets ?? []);
+      files[`tex/${draft.id}.tex`] = renderChapterDraftToLatex(draft, input, input.mediaAssets ?? [], crossRefs);
     });
   } else {
     chapters.forEach((chapter, index) => {
@@ -76,9 +88,15 @@ export function buildThesisProject(input: ThesisFormInput, assets: AssetBundle):
 
   // Appendices
   if (input.includeAppendices) {
-    files['tex/appendix1.tex'] = renderSampleAppendix(1, input);
-    files['tex/appendix2.tex'] = renderSampleAppendix(2, input);
-    files['tex/appendix3.tex'] = renderSampleAppendix(3, input);
+    if (input.appendixDrafts && input.appendixDrafts.length > 0) {
+      input.appendixDrafts.forEach((appDraft) => {
+        files[`tex/${appDraft.id}.tex`] = renderChapterDraftToLatex(appDraft, input, input.mediaAssets ?? [], crossRefs);
+      });
+    } else {
+      files['tex/appendix1.tex'] = renderSampleAppendix(1, input);
+      files['tex/appendix2.tex'] = renderSampleAppendix(2, input);
+      files['tex/appendix3.tex'] = renderSampleAppendix(3, input);
+    }
   }
 
   // Sample code

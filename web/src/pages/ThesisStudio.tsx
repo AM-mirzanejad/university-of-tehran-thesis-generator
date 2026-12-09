@@ -6,22 +6,30 @@ import {
   Bold,
   BookMarked,
   BookOpen,
+  CheckCircle2,
   Code2,
   Download,
   FileArchive,
   FileText,
+  FolderOpen,
   ImagePlus,
   Italic,
+  Link2,
   List,
   ListOrdered,
   Loader2,
+  Maximize2,
   MessageSquareQuote,
+  Minimize2,
   Plus,
   Printer,
   Quote,
+  Search,
   Sigma,
+  Sparkles,
   Table2,
   Trash2,
+  Undo2,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -29,13 +37,24 @@ import {
   countChapterWords,
   createProjectZipBlob,
   createThesisDocxBlob,
+  extractCrossReferenceTargets,
   extractDocumentOutline,
+  resolveAppendixDrafts,
   resolveChapterDrafts,
   type ThesisChapterDraft,
   type ThesisFormInput,
   type ThesisMediaAsset,
 } from '@generator/index';
-import { ChartModal, CiteGlossaryModal, FootnoteModal, MathModal, TableModal } from '../components/StudioDialogs';
+import {
+  CalloutModal,
+  ChartModal,
+  CiteGlossaryModal,
+  CrossRefModal,
+  FootnoteModal,
+  MathModal,
+  MediaManagerModal,
+  TableModal,
+} from '../components/StudioDialogs';
 import { ThesisDocumentView } from '../components/ThesisDocumentView';
 import { loadBrowserAssets } from '../utils/assetLoader';
 
@@ -47,7 +66,16 @@ interface ThesisStudioProps {
 
 export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioProps) {
   const chapters = useMemo(() => resolveChapterDrafts(form), [form]);
+  const appendices = useMemo(
+    () =>
+      form.appendixDrafts && form.appendixDrafts.length > 0
+        ? form.appendixDrafts
+        : resolveAppendixDrafts({ ...form, includeAppendices: true }),
+    [form],
+  );
+  const [editMode, setEditMode] = useState<'chapters' | 'appendices'>('chapters');
   const [activeChapterId, setActiveChapterId] = useState<string>(chapters[0]?.id ?? 'chapter1');
+  const [activeAppendixId, setActiveAppendixId] = useState<string>(appendices[0]?.id ?? 'appendix1');
   const [mobileView, setMobileView] = useState<'edit' | 'preview'>('edit');
   const [fontsLoaded, setFontsLoaded] = useState(false);
   const [exporting, setExporting] = useState<'docx' | 'zip' | null>(null);
@@ -58,20 +86,40 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
   const [tableOpen, setTableOpen] = useState(false);
   const [footnoteOpen, setFootnoteOpen] = useState(false);
   const [citeOpen, setCiteOpen] = useState(false);
+  const [calloutOpen, setCalloutOpen] = useState(false);
+  const [crossRefOpen, setCrossRefOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
+
   const [frontmatterOpen, setFrontmatterOpen] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState('');
+  const [replaceQuery, setReplaceQuery] = useState('');
+  const [fullPreview, setFullPreview] = useState(false);
+  const [undoStack, setUndoStack] = useState<Record<string, string[]>>({});
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
+  const outline = useMemo(() => extractDocumentOutline(chapters, form.mainLanguage), [chapters, form.mainLanguage]);
+  const crossRefTargets = useMemo(
+    () => Object.values(extractCrossReferenceTargets(chapters, form.mainLanguage)),
+    [chapters, form.mainLanguage],
+  );
+
   const stats = useMemo(() => {
     const totalWords = chapters.reduce((acc, ch) => acc + countChapterWords(ch.body), 0);
-    const outline = extractDocumentOutline(chapters, form.mainLanguage);
+    const abstractWords = form.abstractFa.trim().split(/\s+/).filter(Boolean).length;
+    const emptyChapters = chapters.filter((c) => countChapterWords(c.body) < 10).length;
     return {
       totalWords,
+      abstractWords,
+      emptyChapters,
       figures: outline.figures.length,
       tables: outline.tables.length,
+      equations: outline.equations.length,
     };
-  }, [chapters, form.mainLanguage]);
+  }, [chapters, outline, form.abstractFa]);
 
   // Initialize chapterDrafts in form state if not yet customized
   useEffect(() => {
@@ -100,41 +148,87 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
     };
   }, []);
 
-  const currentChapter = chapters.find((c) => c.id === activeChapterId) ?? chapters[0];
+  const activeList = editMode === 'chapters' ? chapters : appendices;
+  const activeId = editMode === 'chapters' ? activeChapterId : activeAppendixId;
+  const currentChapter = activeList.find((c) => c.id === activeId) ?? activeList[0];
 
   const updateChapter = (id: string, patch: Partial<ThesisChapterDraft>) => {
-    const next = chapters.map((c) => (c.id === id ? { ...c, ...patch } : c));
-    onChange('chapterDrafts', next);
+    if (patch.body !== undefined && currentChapter && currentChapter.id === id && patch.body !== currentChapter.body) {
+      setUndoStack((prev) => ({
+        ...prev,
+        [id]: [...(prev[id] ?? []).slice(-19), currentChapter.body],
+      }));
+    }
+    if (editMode === 'chapters') {
+      onChange(
+        'chapterDrafts',
+        chapters.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+      );
+    } else {
+      onChange('includeAppendices', true);
+      onChange(
+        'appendixDrafts',
+        appendices.map((a) => (a.id === id ? { ...a, ...patch } : a)),
+      );
+    }
+  };
+
+  const handleUndo = () => {
+    if (!currentChapter) return;
+    const history = undoStack[currentChapter.id];
+    if (!history || history.length === 0) return;
+    const previousBody = history[history.length - 1];
+    setUndoStack((prev) => ({ ...prev, [currentChapter.id]: history.slice(0, -1) }));
+    if (editMode === 'chapters') {
+      onChange('chapterDrafts', chapters.map((c) => (c.id === currentChapter.id ? { ...c, body: previousBody } : c)));
+    } else {
+      onChange('appendixDrafts', appendices.map((a) => (a.id === currentChapter.id ? { ...a, body: previousBody } : a)));
+    }
   };
 
   const addChapter = () => {
-    const num = chapters.length + 1;
-    const nextCh: ThesisChapterDraft = {
-      id: `chapter_${Date.now().toString(36)}`,
-      titleFa: `فصل ${num}`,
-      titleEn: `Chapter ${num}`,
-      body: `## بخش اول\nمتن علمی این فصل را اینجا بنویسید.`,
-    };
-    onChange('chapterDrafts', [...chapters, nextCh]);
-    setActiveChapterId(nextCh.id);
+    const num = activeList.length + 1;
+    if (editMode === 'chapters') {
+      const nextCh: ThesisChapterDraft = {
+        id: `chapter_${Date.now().toString(36)}`,
+        titleFa: `فصل ${num}`,
+        titleEn: `Chapter ${num}`,
+        body: `## بخش اول\nمتن علمی این فصل را اینجا بنویسید.`,
+      };
+      onChange('chapterDrafts', [...chapters, nextCh]);
+      setActiveChapterId(nextCh.id);
+    } else {
+      const nextApp: ThesisChapterDraft = {
+        id: `appendix_${Date.now().toString(36)}`,
+        titleFa: `پیوست ${num}`,
+        titleEn: `Appendix ${num}`,
+        body: `## بخش تکمیلی\nمحتوای پیوست را اینجا بنویسید.`,
+      };
+      onChange('includeAppendices', true);
+      onChange('appendixDrafts', [...appendices, nextApp]);
+      setActiveAppendixId(nextApp.id);
+    }
   };
 
   const moveChapter = (id: string, delta: -1 | 1) => {
-    const idx = chapters.findIndex((c) => c.id === id);
+    const idx = activeList.findIndex((c) => c.id === id);
     const target = idx + delta;
-    if (idx < 0 || target < 0 || target >= chapters.length) return;
-    const copy = [...chapters];
+    if (idx < 0 || target < 0 || target >= activeList.length) return;
+    const copy = [...activeList];
     const [item] = copy.splice(idx, 1);
     copy.splice(target, 0, item);
-    onChange('chapterDrafts', copy);
+    onChange(editMode === 'chapters' ? 'chapterDrafts' : 'appendixDrafts', copy);
   };
 
   const removeChapter = (id: string) => {
-    if (chapters.length <= 1) return;
-    const filtered = chapters.filter((c) => c.id !== id);
-    onChange('chapterDrafts', filtered);
-    if (activeChapterId === id) {
-      setActiveChapterId(filtered[0].id);
+    if (activeList.length <= 1) return;
+    const filtered = activeList.filter((c) => c.id !== id);
+    if (editMode === 'chapters') {
+      onChange('chapterDrafts', filtered);
+      if (activeChapterId === id) setActiveChapterId(filtered[0].id);
+    } else {
+      onChange('appendixDrafts', filtered);
+      if (activeAppendixId === id) setActiveAppendixId(filtered[0].id);
     }
   };
 
@@ -327,30 +421,98 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
         </div>
       </div>
 
-      {/* Live Stats & Quick Frontmatter Bar */}
+      {/* Live Stats & Pro Controls Bar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-600">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <span>
             تعداد کل واژه‌ها: <strong className="text-slate-900">{stats.totalWords.toLocaleString('fa-IR')}</strong>
           </span>
           <span>•</span>
           <span>
-            فصل جاری: <strong className="text-slate-900">{currentChapter ? countChapterWords(currentChapter.body).toLocaleString('fa-IR') : '۰'} واژه</strong>
+            بخش جاری: <strong className="text-slate-900">{currentChapter ? countChapterWords(currentChapter.body).toLocaleString('fa-IR') : '۰'} واژه</strong>
           </span>
           <span>•</span>
           <span>
             شکل‌ها: <strong className="text-slate-900">{stats.figures}</strong> | جداول:{' '}
-            <strong className="text-slate-900">{stats.tables}</strong>
+            <strong className="text-slate-900">{stats.tables}</strong> | معادلات:{' '}
+            <strong className="text-slate-900">{stats.equations}</strong>
           </span>
         </div>
-        <button
-          type="button"
-          onClick={() => setFrontmatterOpen((v) => !v)}
-          className="font-bold text-sky-700 hover:underline"
-        >
-          {frontmatterOpen ? 'بستن ویرایش چکیده و صفحات آغازین' : 'ویرایش سریع چکیده، تقدیم و قدردانی'}
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setOutlineOpen((v) => !v)}
+            className="font-bold text-emerald-700 hover:underline"
+          >
+            {outlineOpen ? 'بستن ساختار و چک کیفیت' : 'ساختار و چک کیفیت'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFrontmatterOpen((v) => !v)}
+            className="font-bold text-sky-700 hover:underline"
+          >
+            {frontmatterOpen ? 'بستن چکیده و صفحات آغازین' : 'ویرایش سریع چکیده، تقدیم و قدردانی'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFullPreview((v) => !v)}
+            className="hidden lg:inline-flex items-center gap-1 font-bold text-slate-700 hover:text-slate-950"
+          >
+            {fullPreview ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+            <span>{fullPreview ? 'بازگشت به دو ستونه' : 'پیش‌نمایش تمام‌صفحه'}</span>
+          </button>
+        </div>
       </div>
+
+      {outlineOpen && (
+        <div className="no-print grid gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <h3 className="text-xs font-extrabold text-slate-900">درخت ساختار فصول (برای رفتن به فصل کلیک کنید):</h3>
+            <div className="max-h-40 space-y-1 overflow-y-auto text-xs">
+              {outline.toc.map((item, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    setEditMode('chapters');
+                    const ch = chapters[item.chapterIndex - 1];
+                    if (ch) setActiveChapterId(ch.id);
+                  }}
+                  className={`block w-full text-right hover:text-sky-700 ${
+                    item.level === 1 ? 'font-bold text-slate-900' : item.level === 2 ? 'pr-4 text-slate-700' : 'pr-8 text-slate-500'
+                  }`}
+                >
+                  {item.level === 1 ? `فصل ${item.chapterIndex}: ` : '• '}
+                  {item.title}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2">
+            <h3 className="text-xs font-extrabold text-slate-900">چک‌لیست کیفیت پیش از تحویل به دانشگاه:</h3>
+            <ul className="space-y-1.5 text-xs">
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className={`h-4 w-4 ${stats.abstractWords <= 300 ? 'text-emerald-600' : 'text-amber-500'}`} />
+                <span>
+                  طول چکیده فارسی: <strong>{stats.abstractWords}</strong> از حداکثر ۳۰۰ واژه
+                </span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className={`h-4 w-4 ${stats.emptyChapters === 0 ? 'text-emerald-600' : 'text-amber-500'}`} />
+                <span>
+                  {stats.emptyChapters === 0
+                    ? 'همهٔ فصل‌ها دارای محتوای پژوهشی هستند'
+                    : `${stats.emptyChapters} فصل هنوز محتوای بسیار کوتاه دارد`}
+                </span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className={`h-4 w-4 ${(form.customReferences?.length ?? 0) > 0 ? 'text-emerald-600' : 'text-slate-400'}`} />
+                <span>تعداد منابع ثبت‌شدهٔ دانشجو: {form.customReferences?.length ?? 0} مورد</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      )}
 
       {frontmatterOpen && (
         <div className="no-print grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2">
@@ -415,22 +577,94 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
 
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Editor Column */}
+        {!fullPreview && (
         <div className={`no-print lg:col-span-6 space-y-3 ${mobileView === 'preview' ? 'hidden lg:block' : ''}`}>
-          {/* Chapter Tabs */}
+          {/* Chapters / Appendices Mode & Tabs */}
           <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setEditMode('chapters')}
+                  className={`rounded-md px-2.5 py-1 font-bold ${editMode === 'chapters' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}`}
+                >
+                  فصل‌ها ({chapters.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditMode('appendices')}
+                  className={`rounded-md px-2.5 py-1 font-bold ${editMode === 'appendices' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}`}
+                >
+                  پیوست‌ها ({appendices.length})
+                </button>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={!currentChapter || !(undoStack[currentChapter.id]?.length)}
+                  onClick={handleUndo}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                  title="بازگشت آخرین تغییر (Ctrl+Z)"
+                >
+                  <Undo2 className="h-3.5 w-3.5" />
+                  <span>بازگشت</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFindOpen((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Search className="h-3.5 w-3.5" />
+                  <span>جستجو</span>
+                </button>
+              </div>
+            </div>
+
+            {findOpen && currentChapter && (
+              <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-50 p-2 text-xs">
+                <input
+                  type="text"
+                  value={findQuery}
+                  onChange={(e) => setFindQuery(e.target.value)}
+                  placeholder="عبارت جستجو..."
+                  className="flex-1 min-w-[110px] rounded-lg border border-slate-300 bg-white px-2.5 py-1"
+                />
+                <input
+                  type="text"
+                  value={replaceQuery}
+                  onChange={(e) => setReplaceQuery(e.target.value)}
+                  placeholder="جایگزینی با..."
+                  className="flex-1 min-w-[110px] rounded-lg border border-slate-300 bg-white px-2.5 py-1"
+                />
+                <button
+                  type="button"
+                  disabled={!findQuery}
+                  onClick={() => {
+                    if (!findQuery) return;
+                    updateChapter(currentChapter.id, {
+                      body: currentChapter.body.split(findQuery).join(replaceQuery),
+                    });
+                  }}
+                  className="rounded-lg bg-slate-900 px-2.5 py-1 font-bold text-white disabled:opacity-40"
+                >
+                  جایگزینی همه
+                </button>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-1.5">
-              {chapters.map((ch, idx) => (
+              {activeList.map((ch, idx) => (
                 <button
                   key={ch.id}
                   type="button"
-                  onClick={() => setActiveChapterId(ch.id)}
+                  onClick={() => (editMode === 'chapters' ? setActiveChapterId(ch.id) : setActiveAppendixId(ch.id))}
                   className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
                     currentChapter?.id === ch.id
                       ? 'bg-slate-900 text-white'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
-                  فصل {idx + 1}
+                  {editMode === 'chapters' ? `فصل ${idx + 1}` : `پیوست ${idx + 1}`}
                 </button>
               ))}
               <button
@@ -439,7 +673,7 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
                 className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>فصل جدید</span>
+                <span>{editMode === 'chapters' ? 'فصل جدید' : 'پیوست جدید'}</span>
               </button>
             </div>
 
@@ -469,12 +703,12 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
                   >
                     <ArrowDown className="h-4 w-4" />
                   </button>
-                  {chapters.length > 1 && (
+                  {activeList.length > 1 && (
                     <button
                       type="button"
                       onClick={() => removeChapter(currentChapter.id)}
                       className="rounded-xl border border-rose-200 p-2 text-rose-600 hover:bg-rose-50"
-                      title="حذف فصل"
+                      title="حذف"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -623,6 +857,30 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
                 <BookMarked className="h-3.5 w-3.5" />
                 <span>منبع و واژه‌نامه</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setCalloutOpen(true)}
+                className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-900 hover:bg-indigo-100"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>قضیه / تعریف</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCrossRefOpen(true)}
+                className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-900 hover:bg-indigo-100"
+              >
+                <Link2 className="h-3.5 w-3.5" />
+                <span>ارجاع متقابل</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMediaOpen(true)}
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                <span>گالری ({form.mediaAssets?.length ?? 0})</span>
+              </button>
             </div>
 
             <textarea
@@ -631,15 +889,30 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
               dir={form.mainLanguage === 'en' ? 'ltr' : 'rtl'}
               value={currentChapter?.body ?? ''}
               onChange={(e) => currentChapter && updateChapter(currentChapter.id, { body: e.target.value })}
-              placeholder="متن فصل خود را اینجا بنویسید یا از دکمه‌های بالای کادر استفاده کنید..."
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+                  e.preventDefault();
+                  wrapSelectionWith('**', '**', 'متن پررنگ');
+                } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                  e.preventDefault();
+                  wrapSelectionWith('*', '*', 'متن مورب');
+                } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+                  if (currentChapter && undoStack[currentChapter.id]?.length) {
+                    e.preventDefault();
+                    handleUndo();
+                  }
+                }
+              }}
+              placeholder="متن خود را اینجا بنویسید یا از دکمه‌های ابزار بالای کادر استفاده کنید..."
               className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-sm leading-7 focus:border-slate-900 focus:bg-white focus:outline-none"
             />
           </div>
         </div>
+        )}
 
         {/* Live Preview Column (Also Printable Area) */}
         <div
-          className={`lg:col-span-6 ${mobileView === 'edit' ? 'hidden lg:block' : ''} lg:max-h-[82vh] lg:overflow-y-auto print-document-root`}
+          className={`${fullPreview ? 'lg:col-span-12' : 'lg:col-span-6'} ${mobileView === 'edit' && !fullPreview ? 'hidden lg:block' : ''} lg:max-h-[82vh] lg:overflow-y-auto print-document-root`}
         >
           <ThesisDocumentView form={form} fontLoaded={fontsLoaded} />
         </div>
@@ -660,9 +933,35 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
         open={citeOpen}
         onClose={() => setCiteOpen(false)}
         references={form.customReferences ?? []}
+        glossaryTerms={form.glossaryTerms ?? []}
         onAddReference={(ref) => onChange('customReferences', [...(form.customReferences ?? []), ref])}
+        onAddGlossaryTerm={(term) =>
+          onChange('glossaryTerms', [...(form.glossaryTerms ?? []).filter((g) => g.key !== term.key), term])
+        }
         onInsertCite={(key) => insertAtCursor(`@cite[${key}]`, 'inline')}
         onInsertGlossary={(term) => insertAtCursor(`@gls[${term}]`, 'inline')}
+      />
+      <CalloutModal
+        open={calloutOpen}
+        onClose={() => setCalloutOpen(false)}
+        onInsertCallout={(kind, title, body) =>
+          insertAtCursor(`:::${kind}${title ? ` ${title}` : ''}\n${body}\n:::`, 'block')
+        }
+      />
+      <CrossRefModal
+        open={crossRefOpen}
+        onClose={() => setCrossRefOpen(false)}
+        targets={crossRefTargets}
+        onInsertRef={(targetKey) => insertAtCursor(`@ref[${targetKey}]`, 'inline')}
+      />
+      <MediaManagerModal
+        open={mediaOpen}
+        onClose={() => setMediaOpen(false)}
+        mediaAssets={form.mediaAssets ?? []}
+        onInsertMedia={(asset) => insertAtCursor(`![${asset.filename.replace(/\.[^.]+$/, '')}](media:${asset.id})`, 'block')}
+        onDeleteMedia={(id) =>
+          onChange('mediaAssets', (form.mediaAssets ?? []).filter((m) => m.id !== id))
+        }
       />
       <ChartModal
         open={chartOpen}

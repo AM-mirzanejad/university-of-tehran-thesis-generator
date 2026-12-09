@@ -43,6 +43,13 @@ export interface CustomReferenceItem {
   url?: string;
 }
 
+export interface GlossaryTermItem {
+  id: string;
+  key: string;
+  fa: string;
+  en: string;
+}
+
 export interface ThesisChapterDraft {
   id: string;
   titleFa: string;
@@ -223,7 +230,9 @@ export interface ThesisFormInput {
   persianMathDigits: boolean;
   ethicsCodeFa?: string;
   customReferences: CustomReferenceItem[];
+  glossaryTerms?: GlossaryTermItem[];
   chapterDrafts?: ThesisChapterDraft[];
+  appendixDrafts?: ThesisChapterDraft[];
   mediaAssets?: ThesisMediaAsset[];
 }
 

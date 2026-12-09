@@ -44,14 +44,17 @@ export function renderMainTex(input: ThesisFormInput): string {
     .map((ch) => `\\include{./tex/${ch.id}} % ${input.mainLanguage === 'fa' ? ch.titleFa : ch.titleEn}`)
     .join('\n');
 
+  const customAppendices =
+    input.appendixDrafts && input.appendixDrafts.length > 0
+      ? input.appendixDrafts.map((a) => `\\include{./tex/${a.id}}`).join('\n')
+      : `\\include{./tex/appendix1}\n\\include{./tex/appendix2}\n\\include{./tex/appendix3}`;
+
   const appendixIncludes = input.includeAppendices
     ? `\\appendix
 \\addtocontents{toc}{
     \\protect\\renewcommand\\protect\\cftchappresnum{\\appendixname~}%
     \\protect\\setlength{\\cftchapnumwidth}{\\mylenapp}}
-\\include{./tex/appendix1}
-\\include{./tex/appendix2}
-\\include{./tex/appendix3}`
+${customAppendices}`
     : '';
 
   const glossaryBlock = input.includeGlossaries

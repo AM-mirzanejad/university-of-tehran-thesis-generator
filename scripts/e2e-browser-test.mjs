@@ -391,6 +391,51 @@ try {
   })()`);
   await new Promise((r) => setTimeout(r, 300));
 
+  // Open CalloutModal (Theorem / Definition) and insert theorem
+  await cdp.eval(`(() => {
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('قضیه / تعریف'));
+    if (!btn) throw new Error('Missing Callout button');
+    btn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  await cdp.eval(`(() => {
+    const ta = [...document.querySelectorAll('textarea')].find(t => t.placeholder.includes('متن کامل را بنویسید'));
+    if (!ta) throw new Error('Missing Callout textarea');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+    setter.call(ta, 'قضیه همگرایی سیستم آزمایشی برقرار است.');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    ta.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await new Promise((r) => setTimeout(r, 100));
+  await cdp.eval(`(() => {
+    const insertBtn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'درج در فصل');
+    if (!insertBtn) throw new Error('Missing Callout insert button');
+    insertBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+
+  // Open CrossRefModal and insert first reference
+  await cdp.eval(`(() => {
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('ارجاع متقابل'));
+    if (!btn) throw new Error('Missing CrossRef button');
+    btn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  await cdp.eval(`(() => {
+    const targetBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('شکل 1-1'));
+    if (!targetBtn) throw new Error('Missing CrossRef figure 1-1 item');
+    targetBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+
+  // Toggle Outline & Quality Checklist
+  await cdp.eval(`(() => {
+    const qaBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('ساختار و چک کیفیت'));
+    if (!qaBtn) throw new Error('Missing QA checklist button');
+    qaBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+
   // Test adding a new chapter
   await cdp.eval(`(() => {
     const addChBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('فصل جدید'));
@@ -408,26 +453,33 @@ try {
   const studioAssertions = await cdp.eval(`(() => {
     const text = document.body.innerText;
     const hasLogo = [...document.querySelectorAll('img')].some(img => img.src.includes('logo.png') && img.complete && img.naturalWidth > 0);
+    const hasBrandLogo = [...document.querySelectorAll('img')].some(img => img.src.includes('logo-horizontal.png') && img.complete && img.naturalWidth > 0);
     const hasKatex = document.querySelectorAll('.katex').length > 0;
     return {
       hasLogo,
+      hasBrandLogo,
       hasKatex,
       hasToc: text.includes('فهرست مطالب'),
       hasLof: text.includes('فهرست اشکال'),
       hasLot: text.includes('فهرست جداول'),
       hasFootnotes: text.includes('پانویس‌ها') && text.includes('پانویس آزمایشی استودیو'),
+      hasTheorem: text.includes('قضیه همگرایی سیستم آزمایشی برقرار است'),
+      hasQaChecklist: text.includes('چک‌لیست کیفیت پیش از تحویل'),
       hasWordCount: text.includes('تعداد کل واژه‌ها:'),
       hasChapter6: text.includes('فصل 6'),
     };
   })()`);
   assert.ok(studioAssertions.hasLogo, 'Live Studio preview should display loaded UT logo');
+  assert.ok(studioAssertions.hasBrandLogo, 'Footer should display loaded Amirhosein Mirzanejad brand logo');
   assert.ok(studioAssertions.hasKatex, 'Live Studio preview should render KaTeX formulas');
   assert.ok(studioAssertions.hasToc && studioAssertions.hasLof && studioAssertions.hasLot, 'Live Studio preview should generate ToC/LoF/LoT');
   assert.ok(studioAssertions.hasFootnotes, 'Live Studio preview should render numbered footnotes');
+  assert.ok(studioAssertions.hasTheorem, 'Live Studio preview should render theorem callout');
+  assert.ok(studioAssertions.hasQaChecklist, 'Studio should render QA checklist');
   assert.ok(studioAssertions.hasWordCount, 'Live Studio should show live word counter');
   assert.ok(studioAssertions.hasChapter6, 'Add Chapter should create فصل 6');
   await cdp.screenshot('09-online-studio.png');
-  console.log('Online Thesis Studio (Math, Pie/Bar Charts, Table, Footnotes, Cite/Glossary, Word Count, Chapters, KaTeX, UT logo, ToC/LoF/LoT) verified.');
+  console.log('Online Thesis Studio (Math, Charts, Table Grid, Footnotes, Cite/Glossary, Callouts, CrossRef, QA, Brand Logo, UT logo) verified.');
 
   // Return to Step 6 and go to Step 7 Getting Started
   await cdp.eval(`(() => {
