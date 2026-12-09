@@ -2,14 +2,11 @@ import utConfigJson from '../../config/university/ut.json' with { type: 'json' }
 import bscProfileJson from '../../config/degrees/bsc.json' with { type: 'json' };
 import mscProfileJson from '../../config/degrees/msc.json' with { type: 'json' };
 import phdProfileJson from '../../config/degrees/phd.json' with { type: 'json' };
-import fnstFacultyJson from '../../config/faculties/fnst.json' with { type: 'json' };
-import engineeringFacultyJson from '../../config/faculties/engineering.json' with { type: 'json' };
-import scienceFacultyJson from '../../config/faculties/science.json' with { type: 'json' };
-import humanitiesFacultyJson from '../../config/faculties/humanities.json' with { type: 'json' };
-import managementFacultyJson from '../../config/faculties/management.json' with { type: 'json' };
+import utDirectoryJson from '../../config/faculties/ut-directory.json' with { type: 'json' };
 import type {
   DegreeId,
   DegreeProfile,
+  DegreeTrack,
   FacultyProfile,
   ThesisFormInput,
   UniversityConfig,
@@ -23,13 +20,7 @@ export const DEGREE_PROFILES: Record<DegreeId, DegreeProfile> = {
   phd: phdProfileJson as DegreeProfile,
 };
 
-export const FACULTY_PROFILES: FacultyProfile[] = [
-  fnstFacultyJson as FacultyProfile,
-  engineeringFacultyJson as FacultyProfile,
-  scienceFacultyJson as FacultyProfile,
-  humanitiesFacultyJson as FacultyProfile,
-  managementFacultyJson as FacultyProfile,
-];
+export const FACULTY_PROFILES: FacultyProfile[] = utDirectoryJson as FacultyProfile[];
 
 export function getDegreeProfile(degree: DegreeId): DegreeProfile {
   return DEGREE_PROFILES[degree] ?? DEGREE_PROFILES.msc;
@@ -39,7 +30,23 @@ export function getFacultyProfile(facultyId: string): FacultyProfile | undefined
   return FACULTY_PROFILES.find((f) => f.id === facultyId);
 }
 
-export function createDefaultFormInput(degree: DegreeId = 'msc', facultyId = 'fnst'): ThesisFormInput {
+export function getDefaultLatinDegreeText(degree: DegreeId, track: DegreeTrack = 'science'): string {
+  if (degree === 'phd') {
+    return 'Doctor of Philosophy';
+  }
+  if (degree === 'bsc') {
+    if (track === 'arts') return 'Bachelor of Arts';
+    if (track === 'law') return 'Bachelor of Laws';
+    if (track === 'architecture') return 'Bachelor of Architecture';
+    return 'Bachelor of Science';
+  }
+  if (track === 'arts') return 'Master of Arts';
+  if (track === 'law') return 'Master of Laws';
+  if (track === 'architecture') return 'Master of Architecture';
+  return 'Master of Science';
+}
+
+export function createDefaultFormInput(degree: DegreeId = 'msc', facultyId = 'engineering'): ThesisFormInput {
   const degreeProfile = getDegreeProfile(degree);
   const faculty = getFacultyProfile(facultyId) ?? FACULTY_PROFILES[0];
 
@@ -104,6 +111,7 @@ export function createDefaultFormInput(degree: DegreeId = 'msc', facultyId = 'fn
       '۱. عنوان مقاله اول، نام مجله یا کنفرانس، سال انتشار (وضعیت: منتشرشده / در حال داوری).\n۲. عنوان مقاله دوم، نام مجله یا کنفرانس، سال انتشار.',
     citationStyle: faculty.recommendedCitationStyle,
     thesisTypeFa: degreeProfile.projectLabelFa,
+    latinDegreeText: getDefaultLatinDegreeText(degree, faculty.degreeTrack),
     duplexMode: 'twoside',
     marginProfile: faculty.recommendedMarginProfile,
     fontProfile: 'irfonts',

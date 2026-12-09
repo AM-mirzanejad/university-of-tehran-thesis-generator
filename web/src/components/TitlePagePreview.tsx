@@ -125,7 +125,7 @@ export function TitlePagePreview({ form, uiLang }: TitlePagePreviewProps) {
             </div>
 
             <div className="px-2 text-xs text-slate-700">
-              A {degree.latinWorkType} Submitted for the Degree of {degree.latinDegreeText} in{' '}
+              A {degree.latinWorkType} Submitted for the Degree of {form.latinDegreeText || degree.latinDegreeText} in{' '}
               {form.subjectEn || form.subjectFa || '---'}
               {form.fieldEn ? ` (${form.fieldEn})` : ''}
             </div>

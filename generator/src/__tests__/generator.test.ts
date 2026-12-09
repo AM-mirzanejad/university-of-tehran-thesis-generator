@@ -7,6 +7,8 @@ import {
   createDefaultFormInput,
   createProjectZipBytes,
   escapeLatex,
+  FACULTY_PROFILES,
+  getDefaultLatinDegreeText,
   getDegreeProfile,
   validateThesisInput,
   type AssetBundle,
@@ -153,5 +155,25 @@ describe('Degree profiles & project generation', () => {
     expect(files['tex/enTitle.tex']).toContain('Energy Optimization in Wireless Sensor Networks');
     expect(files['font/XB Niloofar.ttf']).toBeDefined();
     expect(files['font/IRLotusICEE.ttf']).toBeUndefined();
+  });
+
+  it('covers all 29 University of Tehran colleges, faculties, and campuses with track-aware Latin degrees', () => {
+    expect(FACULTY_PROFILES.length).toBeGreaterThanOrEqual(29);
+    for (const fac of FACULTY_PROFILES) {
+      expect(fac.officialUrl).toMatch(/^https:\/\//);
+      expect(fac.displayNameFa.length).toBeGreaterThan(2);
+    }
+
+    const lawInput = createDefaultFormInput('msc', 'lawpol');
+    expect(lawInput.latinDegreeText).toBe('Master of Laws');
+    expect(lawInput.citationStyle).toBe('chicago-fa');
+
+    const artsInput = createDefaultFormInput('msc', 'literature');
+    expect(artsInput.latinDegreeText).toBe('Master of Arts');
+
+    const archInput = createDefaultFormInput('msc', 'finearts');
+    expect(archInput.latinDegreeText).toBe('Master of Architecture');
+
+    expect(getDefaultLatinDegreeText('phd', 'arts')).toBe('Doctor of Philosophy');
   });
 });

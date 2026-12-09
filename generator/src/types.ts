@@ -4,6 +4,8 @@ export type FontProfileId = 'irfonts' | 'xseries2';
 export type MarginProfileId = 'ut-parsa' | 'fnst-legacy';
 export type CitationStyleId = 'plain-fa' | 'ieeetr-fa' | 'plainnat-fa' | 'chicago-fa' | 'asa-fa';
 export type DuplexMode = 'twoside' | 'oneside';
+export type FacultyCategory = 'college' | 'faculty' | 'campus';
+export type DegreeTrack = 'science' | 'arts' | 'law' | 'architecture' | 'vet';
 
 export interface DegreeFeatures {
   hasCoverPage: boolean;
@@ -50,6 +52,8 @@ export interface DegreeProfile {
 
 export interface FacultyProfile {
   id: string;
+  category: FacultyCategory;
+  degreeTrack: DegreeTrack;
   nameFa: string;
   collegeFa: string;
   displayNameFa: string;
@@ -175,6 +179,7 @@ export interface ThesisFormInput {
   // Step 4: Document config & advanced settings
   citationStyle: CitationStyleId;
   thesisTypeFa: string;
+  latinDegreeText: string;
   duplexMode: DuplexMode;
   marginProfile: MarginProfileId;
   fontProfile: FontProfileId;

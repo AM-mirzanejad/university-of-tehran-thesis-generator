@@ -466,7 +466,7 @@ export function renderEnTitleTex(input: ThesisFormInput): string {
     faculty.collegeEn ? `\\latincollege{${escapeLatex(faculty.collegeEn)}}` : `% \\latincollege{}`,
     `\\latinfaculty{${escapeLatex(faculty.en)}}`,
     trimOrEmpty(input.departmentEn) ? `\\latindepartment{${escapeLatex(input.departmentEn)}}` : `% \\latindepartment{}`,
-    `\\latindegree{${escapeLatex(degree.latinDegreeText)}}`,
+    `\\latindegree{${escapeLatex(trimOrEmpty(input.latinDegreeText) || degree.latinDegreeText)}}`,
     `\\latinworktype{${escapeLatex(degree.latinWorkType)}}`,
     `\\latinsubject{${escapeLatex(input.subjectEn || input.subjectFa)}}`,
     trimOrEmpty(input.fieldEn) ? `\\latinfield{${escapeLatex(input.fieldEn)}}` : `% \\latinfield{}`,
@@ -756,10 +756,14 @@ export function renderProjectReadme(input: ThesisFormInput): string {
 - **واژه‌نامه و اختصارات:** \`tex/words.tex\` و \`tex/acronyms.tex\`
 - **تصاویر:** پوشه \`img/\`
 
-## یادآوری مهم درباره ضوابط دانشگاه تهران
+## یادآوری مهم درباره ضوابط دانشگاه تهران و تسویه کتابخانه
 
 - رنگ جلد پیشنهادی برای مقطع **${degree.labelFa}**: ${degree.coverColorRecommendationFa}
 - وضعیت راستی‌آزمایی این پروفیل: ${degree.verificationNoteFa}
-- پیش از تحویل نهایی، حتماً تطابق دقیق با آخرین دستورالعمل دانشکده و گروه آموزشی خود را بررسی نمایید.
+- **چک‌لیست تسویه و تحویل نهایی (کتابخانه مرکزی و بهستان):**
+  1. دریافت گواهی همانندجویی از سامانه ایرانداک (\`tik.irandoc.ac.ir\`).
+  2. آماده کردن فایل کامل PDF و فایل مجزای **۱۵ صفحهٔ اول** (شروع از صفحه عنوان).
+  3. چاپ دورو (پشت‌ورو) متن اصلی پس از تأیید اصلاحات هیأت داوران.
+  4. بررسی آخرین بخشنامه و فرمت اختصاصی در وب‌سایت دانشکده/گروه آموزشی مربوطه.
 `;
 }

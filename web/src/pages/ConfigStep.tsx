@@ -115,6 +115,28 @@ export function ConfigStep({ form, uiLang, onChange, onBack, onNext }: ConfigSte
           </p>
         </div>
 
+        <div>
+          <label className="mb-1.5 block text-xs font-semibold text-slate-700">عنوان انگلیسی درجه علمی</label>
+          <select
+            value={form.latinDegreeText}
+            onChange={(e) => onChange('latinDegreeText', e.target.value)}
+            dir="ltr"
+            className={selectCls}
+          >
+            <option value="Bachelor of Science">Bachelor of Science (B.Sc.)</option>
+            <option value="Bachelor of Arts">Bachelor of Arts (B.A.)</option>
+            <option value="Bachelor of Laws">Bachelor of Laws (LL.B.)</option>
+            <option value="Bachelor of Architecture">Bachelor of Architecture (B.Arch.)</option>
+            <option value="Master of Science">Master of Science (M.Sc.)</option>
+            <option value="Master of Arts">Master of Arts (M.A.)</option>
+            <option value="Master of Laws">Master of Laws (LL.M.)</option>
+            <option value="Master of Architecture">Master of Architecture (M.Arch.)</option>
+            <option value="Doctor of Philosophy">Doctor of Philosophy (Ph.D.)</option>
+            <option value="Doctor of Veterinary Medicine">Doctor of Veterinary Medicine (D.V.M.)</option>
+          </select>
+          <p className="mt-1 text-[11px] text-slate-500">به‌طور خودکار متناسب با دانشکده و مقطع انتخاب می‌شود.</p>
+        </div>
+
         <div className="flex items-center pt-5">
           <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-800">
             <input

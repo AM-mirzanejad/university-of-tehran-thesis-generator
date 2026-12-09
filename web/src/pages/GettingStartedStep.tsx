@@ -1,5 +1,5 @@
-import { ArrowRight, BookOpenCheck, CloudUpload, Download, RotateCcw, Terminal } from 'lucide-react';
-import type { ThesisFormInput } from '@generator/index';
+import { ArrowRight, BookOpenCheck, CheckSquare, CloudUpload, Download, RotateCcw, Terminal } from 'lucide-react';
+import { getDegreeProfile, type ThesisFormInput } from '@generator/index';
 import type { UiLanguage } from '../hooks/useThesisWizard';
 
 interface GettingStartedStepProps {
@@ -87,6 +87,23 @@ export function GettingStartedStep({
             <li>فونت‌های آزاد ({form.fontProfile === 'irfonts' ? 'IRLotusICEE, IRTitr, Liberation' : 'XB Niloofar, XB Titre, Junicode'}) همراه پروژه در پوشه <code dir="ltr">font/</code> هستند.</li>
           </ul>
         </div>
+      </div>
+
+      {/* UT Central Library & Clearance Checklist */}
+      <div className="rounded-2xl border border-sky-200 bg-sky-50/60 p-5 space-y-2.5">
+        <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+          <CheckSquare className="h-5 w-5 text-sky-700" />
+          <span>چک‌لیست تحویل نهایی و تسویه کتابخانه مرکزی دانشگاه تهران (ویژه دفاع و فراغت از تحصیل)</span>
+        </div>
+        <ul className="grid gap-2 sm:grid-cols-2 text-xs leading-6 text-slate-700 list-disc pr-5">
+          <li>ثبت و دریافت گواهی درصد مشابهت از سامانه همانندجویی ایرانداک (<code dir="ltr">tik.irandoc.ac.ir</code>).</li>
+          <li>تهیه فایل کامل PDF به همراه فایل مجزای <strong>۱۵ صفحهٔ اول</strong> (دقیقاً از صفحه عنوان).</li>
+          <li>رعایت چاپ دورو (پشت‌ورو) متن اصلی پس از اعمال اصلاحات هیأت داوران.</li>
+          <li>
+            رنگ جلد پیشنهادی ({getDegreeProfile(form.degree).labelFa}):{' '}
+            <strong>{getDegreeProfile(form.degree).coverColorRecommendationFa}</strong>
+          </li>
+        </ul>
       </div>
 
       {/* Actions */}

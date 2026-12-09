@@ -1,6 +1,6 @@
-import { AlertCircle, ArrowLeft, ArrowRight } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, ExternalLink, Info } from 'lucide-react';
 import { useState } from 'react';
-import { FACULTY_PROFILES, validateThesisInput, type ThesisFormInput } from '@generator/index';
+import { FACULTY_PROFILES, getFacultyProfile, validateThesisInput, type ThesisFormInput } from '@generator/index';
 import type { UiLanguage } from '../hooks/useThesisWizard';
 
 interface InfoStepProps {
@@ -26,6 +26,10 @@ export function InfoStep({ form, uiLang, onChange, onSelectFaculty, onBack, onNe
     }
   };
 
+  const selectedFaculty = form.facultyId === 'custom' ? undefined : getFacultyProfile(form.facultyId);
+  const colleges = FACULTY_PROFILES.filter((f) => f.category === 'college');
+  const faculties = FACULTY_PROFILES.filter((f) => f.category === 'faculty');
+  const campuses = FACULTY_PROFILES.filter((f) => f.category === 'campus');
   const inputCls = (hasError?: string) =>
     `w-full rounded-xl border px-3.5 py-2.5 text-sm transition focus:outline-none focus:ring-2 ${
       hasError
@@ -129,18 +133,34 @@ export function InfoStep({ form, uiLang, onChange, onSelectFaculty, onBack, onNe
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">دانشکده / دانشکدگان *</label>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700">دانشکدگان / دانشکده / پردیس *</label>
             <select
               value={form.facultyId}
               onChange={(e) => onSelectFaculty(e.target.value)}
               className={inputCls()}
             >
-              {FACULTY_PROFILES.map((fac) => (
-                <option key={fac.id} value={fac.id}>
-                  {fac.displayNameFa}
-                </option>
-              ))}
-              <option value="custom">سایر دانشکده‌ها (ورود دستی)</option>
+              <optgroup label="دانشکدگان دانشگاه تهران">
+                {colleges.map((fac) => (
+                  <option key={fac.id} value={fac.id}>
+                    {fac.displayNameFa}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="دانشکده‌های مستقل">
+                {faculties.map((fac) => (
+                  <option key={fac.id} value={fac.id}>
+                    {fac.displayNameFa}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="پردیس‌های منطقه‌ای و بین‌المللی">
+                {campuses.map((fac) => (
+                  <option key={fac.id} value={fac.id}>
+                    {fac.displayNameFa}
+                  </option>
+                ))}
+              </optgroup>
+              <option value="custom">سایر واحدها / ورود دستی</option>
             </select>
           </div>
 
@@ -194,6 +214,36 @@ export function InfoStep({ form, uiLang, onChange, onSelectFaculty, onBack, onNe
             />
           </div>
         </div>
+
+        {selectedFaculty && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700 flex flex-wrap items-start justify-between gap-2">
+            <div className="flex items-start gap-2">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" />
+              <div className="space-y-0.5">
+                <p>{selectedFaculty.notesFa}</p>
+                <p className="text-[11px] text-slate-500">
+                  وضعیت راستی‌آزمایی واحد:{' '}
+                  <strong>
+                    {selectedFaculty.verificationStatus === 'verified'
+                      ? 'تأییدشده'
+                      : selectedFaculty.verificationStatus === 'verified_with_faculty_notes'
+                        ? 'تأییدشده با نکات دانشکده‌ای'
+                        : 'مبتنی بر شیوه‌نامه جامع دانشگاه تهران (نیازمند بررسی داخلی دانشکده)'}
+                  </strong>
+                </p>
+              </div>
+            </div>
+            <a
+              href={selectedFaculty.officialUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 font-semibold text-sky-700 hover:underline shrink-0"
+            >
+              <span>وبگاه رسمی دانشکده</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+        )}
       </section>
 
       {/* Section B: Thesis Info */}

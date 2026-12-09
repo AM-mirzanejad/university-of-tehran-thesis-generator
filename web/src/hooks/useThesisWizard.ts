@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   createDefaultFormInput,
+  getDefaultLatinDegreeText,
   getDegreeProfile,
   getFacultyProfile,
   type DegreeId,
@@ -24,7 +25,7 @@ export function useThesisWizard() {
     } catch {
       // Ignore corrupted local draft
     }
-    return createDefaultFormInput('msc', 'fnst');
+    return createDefaultFormInput('msc', 'engineering');
   });
 
   useEffect(() => {
@@ -46,12 +47,16 @@ export function useThesisWizard() {
 
   const selectDegree = useCallback((degree: DegreeId) => {
     const profile = getDegreeProfile(degree);
-    setForm((prev) => ({
-      ...prev,
-      degree,
-      thesisTypeFa: profile.projectLabelFa,
-      includePublicationsPage: profile.features.hasPublicationsPage,
-    }));
+    setForm((prev) => {
+      const faculty = getFacultyProfile(prev.facultyId);
+      return {
+        ...prev,
+        degree,
+        thesisTypeFa: profile.projectLabelFa,
+        latinDegreeText: getDefaultLatinDegreeText(degree, faculty?.degreeTrack ?? 'science'),
+        includePublicationsPage: profile.features.hasPublicationsPage,
+      };
+    });
   }, []);
 
   const selectFaculty = useCallback((facultyId: string) => {
@@ -77,13 +82,18 @@ export function useThesisWizard() {
       collegeEn: faculty.collegeEn,
       departmentFa: faculty.defaultDepartmentFa,
       departmentEn: faculty.defaultDepartmentEn,
+      subjectFa: faculty.defaultSubjectFa,
+      subjectEn: faculty.defaultSubjectEn,
+      fieldFa: faculty.defaultFieldFa,
+      fieldEn: faculty.defaultFieldEn,
+      latinDegreeText: getDefaultLatinDegreeText(prev.degree, faculty.degreeTrack),
       citationStyle: faculty.recommendedCitationStyle,
       marginProfile: faculty.recommendedMarginProfile,
     }));
   }, []);
 
   const resetForm = useCallback(() => {
-    const fresh = createDefaultFormInput('msc', 'fnst');
+    const fresh = createDefaultFormInput('msc', 'engineering');
     setForm(fresh);
     try {
       localStorage.removeItem(STORAGE_KEY);
