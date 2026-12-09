@@ -447,6 +447,83 @@ export async function createThesisDocxBytes(
         children.push(
           pInline(block.body, { rtl: !isEnMain, size: 24, spacingBefore: 120, spacingAfter: 160, prefix: headingLabel, crossRefs }, registerFootnote),
         );
+      } else if (block.type === 'poem') {
+        const noBorder = {
+          top: { style: BorderStyle.NONE, size: 0, color: 'ffffff' },
+          bottom: { style: BorderStyle.NONE, size: 0, color: 'ffffff' },
+          left: { style: BorderStyle.NONE, size: 0, color: 'ffffff' },
+          right: { style: BorderStyle.NONE, size: 0, color: 'ffffff' },
+        };
+        children.push(
+          new Table({
+            width: { size: 80, type: WidthType.PERCENTAGE },
+            visuallyRightToLeft: true,
+            rows: block.couplets.map(
+              ([m1, m2]) =>
+                new TableRow({
+                  children: [m1, m2].map(
+                    (hemistich) =>
+                      new TableCell({
+                        borders: noBorder,
+                        children: [pRtl(hemistich, { size: 24, align: AlignmentType.CENTER, spacingAfter: 80 })],
+                      }),
+                  ),
+                }),
+            ),
+          }),
+        );
+      } else if (block.type === 'algorithm') {
+        children.push(
+          pRtl(block.title, { bold: true, size: 24, spacingBefore: 140, spacingAfter: 80, rtl: !isEnMain }),
+        );
+        block.steps.forEach((step, idx) => {
+          children.push(pInline(step, { rtl: !isEnMain, size: 22, spacingAfter: 60, prefix: `${idx + 1}. `, crossRefs }, registerFootnote));
+        });
+      } else if (block.type === 'source') {
+        children.push(
+          pInline(block.body, { rtl: !isEnMain, size: 24, spacingBefore: 100, spacingAfter: 140, prefix: `${block.title}: `, crossRefs }, registerFootnote),
+        );
+      } else if (block.type === 'subfigures') {
+        figNum += 1;
+        const noBorder = {
+          top: { style: BorderStyle.NONE, size: 0, color: 'ffffff' },
+          bottom: { style: BorderStyle.NONE, size: 0, color: 'ffffff' },
+          left: { style: BorderStyle.NONE, size: 0, color: 'ffffff' },
+          right: { style: BorderStyle.NONE, size: 0, color: 'ffffff' },
+        };
+        const subW = Math.round(440 / Math.max(1, block.items.length));
+        children.push(
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            visuallyRightToLeft: !isEnMain,
+            rows: [
+              new TableRow({
+                children: block.items.map((item) => {
+                  const asset = mediaById.get(item.mediaId);
+                  const cellParas: Paragraph[] = [];
+                  if (asset) {
+                    const imgType: 'png' | 'jpg' = asset.mimeType.includes('png') ? 'png' : 'jpg';
+                    const bytes = base64ToUint8Array(asset.dataBase64);
+                    const subH = Math.round(subW * ((asset.height || 260) / (asset.width || 400)));
+                    cellParas.push(makeImageParagraph(bytes, imgType, subW, subH));
+                  } else if (lionBytes) {
+                    cellParas.push(makeImageParagraph(lionBytes, 'jpg', subW, Math.round(subW * 0.8)));
+                  }
+                  if (item.caption) {
+                    cellParas.push(pRtl(item.caption, { size: 20, align: AlignmentType.CENTER, spacingAfter: 60, rtl: !isEnMain }));
+                  }
+                  return new TableCell({ borders: noBorder, children: cellParas });
+                }),
+              }),
+            ],
+          }),
+        );
+        children.push(
+          pRtl(
+            isEnMain ? `Figure ${chNum}-${figNum}: ${block.caption}` : `شکل ${chNum}-${figNum}: ${block.caption}`,
+            { size: 22, bold: true, align: AlignmentType.CENTER, spacingAfter: 180, rtl: !isEnMain },
+          ),
+        );
       } else if (block.type === 'quote') {
         children.push(
           pInline(block.text, { rtl: !isEnMain, size: 24, spacingBefore: 100, spacingAfter: 140, prefix: '«', crossRefs }, registerFootnote),

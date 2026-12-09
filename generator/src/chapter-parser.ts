@@ -17,8 +17,12 @@ export type ChapterBlock =
   | { type: 'heading3'; text: string }
   | { type: 'math'; tex: string }
   | { type: 'figure'; mediaId: string; caption: string }
+  | { type: 'subfigures'; caption: string; items: Array<{ mediaId: string; caption: string }> }
   | { type: 'table'; caption: string; rows: string[][] }
   | { type: 'callout'; kind: CalloutKind; title: string; body: string }
+  | { type: 'poem'; couplets: Array<[string, string]> }
+  | { type: 'algorithm'; title: string; steps: string[] }
+  | { type: 'source'; title: string; body: string }
   | { type: 'quote'; text: string }
   | { type: 'list'; items: string[] }
   | { type: 'orderedList'; items: string[] }
@@ -186,11 +190,13 @@ export function parseChapterBody(body: string): ChapterBlock[] {
       continue;
     }
 
-    // Callout block: :::theorem|definition|lemma|example|remark [optional title] ... :::
-    const calloutMatch = trimmed.match(/^:::(theorem|definition|lemma|example|remark)(?:\s+(.*))?$/);
-    if (calloutMatch) {
-      const kind = calloutMatch[1] as CalloutKind;
-      const title = (calloutMatch[2] ?? '').trim();
+    // Callout / Poem / Algorithm / Subfigures / Source blocks: :::kind [title] ... :::
+    const specialMatch = trimmed.match(
+      /^:::(theorem|definition|lemma|example|remark|poem|algorithm|figures|source)(?:\s+(.*))?$/,
+    );
+    if (specialMatch) {
+      const kind = specialMatch[1];
+      const title = (specialMatch[2] ?? '').trim();
       const bodyLines: string[] = [];
       i += 1;
       while (i < lines.length && lines[i].trim() !== ':::') {
@@ -198,7 +204,36 @@ export function parseChapterBody(body: string): ChapterBlock[] {
         i += 1;
       }
       if (i < lines.length) i += 1;
-      blocks.push({ type: 'callout', kind, title, body: bodyLines.join('\n').trim() });
+
+      if (kind === 'poem') {
+        const couplets: Array<[string, string]> = bodyLines
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .map((l) => {
+            const parts = l.split('|').map((s) => s.trim());
+            return [parts[0] ?? '', parts[1] ?? ''] as [string, string];
+          });
+        blocks.push({ type: 'poem', couplets });
+      } else if (kind === 'algorithm') {
+        blocks.push({
+          type: 'algorithm',
+          title: title || 'الگوریتم پیشنهادی',
+          steps: bodyLines.map((l) => l.trimEnd()).filter((l) => l.trim().length > 0),
+        });
+      } else if (kind === 'figures') {
+        const items: Array<{ mediaId: string; caption: string }> = [];
+        for (const l of bodyLines) {
+          const fm = l.trim().match(/^!\[(.*?)\]\(media:([a-zA-Z0-9_.-]+)\)$/);
+          if (fm) items.push({ caption: fm[1] || '', mediaId: fm[2] });
+        }
+        if (items.length > 0) {
+          blocks.push({ type: 'subfigures', caption: title || 'مقایسه تصاویر', items });
+        }
+      } else if (kind === 'source') {
+        blocks.push({ type: 'source', title: title || 'متن مرجع', body: bodyLines.join('\n').trim() });
+      } else {
+        blocks.push({ type: 'callout', kind: kind as CalloutKind, title, body: bodyLines.join('\n').trim() });
+      }
       continue;
     }
 
@@ -254,6 +289,9 @@ export function extractDocumentOutline(chapters: ThesisChapterDraft[], lang: Doc
       } else if (block.type === 'figure') {
         figCount += 1;
         figures.push({ number: `${chNum}-${figCount}`, caption: block.caption, mediaId: block.mediaId });
+      } else if (block.type === 'subfigures') {
+        figCount += 1;
+        figures.push({ number: `${chNum}-${figCount}`, caption: block.caption, mediaId: block.items[0]?.mediaId ?? '' });
       } else if (block.type === 'table') {
         tabCount += 1;
         tables.push({ number: `${chNum}-${tabCount}`, caption: block.caption });
@@ -290,7 +328,7 @@ export function extractCrossReferenceTargets(
     let tabCount = 0;
     let eqCount = 0;
     for (const block of parseChapterBody(ch.body)) {
-      if (block.type === 'figure') {
+      if (block.type === 'figure' || block.type === 'subfigures') {
         figCount += 1;
         const k = `fig:${chNum}-${figCount}`;
         targets[k] = {
@@ -437,6 +475,45 @@ export function renderChapterDraftToLatex(
     } else if (block.type === 'callout') {
       const titleOpt = block.title ? `[${escapeLatex(block.title)}]` : '';
       out.push(`\\begin{${block.kind}}${titleOpt}`, inlineTextToLatex(block.body, crossRefs), `\\end{${block.kind}}`, '');
+    } else if (block.type === 'poem') {
+      out.push(`\\begin{center}`, `\\begin{tabular}{cc}`);
+      for (const [m1, m2] of block.couplets) {
+        out.push(`\t${escapeLatex(m1)} & \\quad ${escapeLatex(m2)} \\\\`);
+      }
+      out.push(`\\end{tabular}`, `\\end{center}`, '');
+    } else if (block.type === 'algorithm') {
+      out.push(
+        `\\begin{framed}`,
+        `\\noindent\\textbf{${escapeLatex(block.title)}}\\\\[4pt]`,
+        `\\begin{enumerate}`,
+      );
+      for (const step of block.steps) {
+        out.push(`\t\\item ${inlineTextToLatex(step, crossRefs)}`);
+      }
+      out.push(`\\end{enumerate}`, `\\end{framed}`, '');
+    } else if (block.type === 'source') {
+      out.push(
+        `\\begin{quote}`,
+        `\\textbf{${escapeLatex(block.title)}:} ${inlineTextToLatex(block.body, crossRefs)}`,
+        `\\end{quote}`,
+        '',
+      );
+    } else if (block.type === 'subfigures') {
+      figCount += 1;
+      const frac = block.items.length >= 3 ? '0.31' : '0.46';
+      out.push(`\\begin{figure}[htbp]`, `\t\\centering`);
+      block.items.forEach((item, idx) => {
+        const asset = mediaById.get(item.mediaId);
+        const imageRef = asset ? asset.filename.replace(/\.[^.]+$/, '') : 'lion';
+        out.push(
+          `\t\\begin{minipage}{${frac}\\textwidth}`,
+          `\t\t\\centering`,
+          `\t\t\\includegraphics[width=\\textwidth]{${imageRef}}`,
+          ...(item.caption ? [`\t\t\\\\{\\small ${escapeLatex(item.caption)}}`] : []),
+          `\t\\end{minipage}${idx < block.items.length - 1 ? '\\hfill' : ''}`,
+        );
+      });
+      out.push(`\t\\caption{${escapeLatex(block.caption)}}`, `\t\\label{fig:${draft.id}-${figCount}}`, `\\end{figure}`, '');
     } else if (block.type === 'list') {
       out.push(`\\begin{itemize}`);
       for (const item of block.items) {
@@ -607,4 +684,48 @@ export function renderCustomGlossaryTex(terms: GlossaryTermItem[]): string {
       return `\\newglossaryentry{${safeKey}}{name={${escapeLatex(t.fa)}},description={${escapeLatex(t.en)}}}`;
     })
     .join('\n');
+}
+
+/**
+ * Fixes common Persian typography issues (missing ZWNJ / half-space in می/نمی/ها/های/تر/ترین,
+ * Arabic ي/ك -> Persian ی/ک, extra spaces before punctuation, and optional Persian digits)
+ * while preserving math blocks, code blocks, media IDs, and citation/reference tags intact.
+ */
+export function persianTypographyFix(text: string, convertDigits = false): string {
+  const tokens: Array<{ ph: string; val: string }> = [];
+  let idx = 0;
+  const hold = (val: string) => {
+    const ph = `@@KEEP${idx++}@@`;
+    tokens.push({ ph, val });
+    return ph;
+  };
+
+  let out = text
+    .replace(/```[\s\S]*?```/g, hold)
+    .replace(/\$\$[\s\S]*?\$\$/g, hold)
+    .replace(/\$[^$\n]+\$/g, hold)
+    .replace(/!\[[^\]]*\]\(media:[^)]+\)/g, hold)
+    .replace(/@(?:cite|gls|ref)\[[^\]]+\]/g, hold);
+
+  out = out
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/(^|[\s،؛.؟!«(])(می|نمی)\s+([\u0600-\u06FF]+)/g, '$1$2\u200c$3')
+    .replace(
+      /([\u0600-\u06FF]+)\s+(ها|های|هایی|هایم|هایت|هایش|هایمان|هایتان|هایشان|تر|ترین)(?=[\s،؛.؟!»),]|$)/g,
+      '$1\u200c$2',
+    )
+    .replace(/([\u0600-\u06FF]+ه)\s+(ام|ای|است|ایم|اید|اند)(?=[\s،؛.؟!»),]|$)/g, '$1\u200c$2')
+    .replace(/\s+([،؛.؟!])/g, '$1')
+    .replace(/([،؛])([^\s\n])/g, '$1 $2');
+
+  if (convertDigits) {
+    const faDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+    out = out.replace(/[0-9]/g, (d) => faDigits[Number(d)]);
+  }
+
+  for (const t of tokens) {
+    out = out.replace(t.ph, t.val);
+  }
+  return out;
 }

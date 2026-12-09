@@ -6,14 +6,17 @@ import {
   Bold,
   BookMarked,
   BookOpen,
+  BookOpenCheck,
   CheckCircle2,
   Code2,
   Download,
   FileArchive,
   FileText,
+  FileUp,
   FolderOpen,
   ImagePlus,
   Italic,
+  Layers,
   Link2,
   List,
   ListOrdered,
@@ -30,6 +33,7 @@ import {
   Table2,
   Trash2,
   Undo2,
+  Wand2,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -39,12 +43,15 @@ import {
   createThesisDocxBlob,
   extractCrossReferenceTargets,
   extractDocumentOutline,
+  persianTypographyFix,
   resolveAppendixDrafts,
   resolveChapterDrafts,
   type ThesisChapterDraft,
   type ThesisFormInput,
   type ThesisMediaAsset,
 } from '@generator/index';
+import { AcademicBlocksModal, TemplateBankModal } from '../components/DisciplineToolsModal';
+import { importDocxFileToStudio } from '../utils/docxImporter';
 import {
   CalloutModal,
   ChartModal,
@@ -89,6 +96,8 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
   const [calloutOpen, setCalloutOpen] = useState(false);
   const [crossRefOpen, setCrossRefOpen] = useState(false);
   const [mediaOpen, setMediaOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [academicOpen, setAcademicOpen] = useState(false);
 
   const [frontmatterOpen, setFrontmatterOpen] = useState(false);
   const [outlineOpen, setOutlineOpen] = useState(false);
@@ -97,9 +106,12 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
   const [replaceQuery, setReplaceQuery] = useState('');
   const [fullPreview, setFullPreview] = useState(false);
   const [undoStack, setUndoStack] = useState<Record<string, string[]>>({});
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const docxImportInputRef = useRef<HTMLInputElement>(null);
+  const jsonImportInputRef = useRef<HTMLInputElement>(null);
 
   const outline = useMemo(() => extractDocumentOutline(chapters, form.mainLanguage), [chapters, form.mainLanguage]);
   const crossRefTargets = useMemo(
@@ -319,6 +331,57 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
     a.download = `tehran-thesis-backup-${form.degree}.json`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleImportDocx = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const imported = await importDocxFileToStudio(file);
+      const nextCh: ThesisChapterDraft = {
+        id: `chapter_${Date.now().toString(36)}`,
+        titleFa: imported.suggestedTitleFa,
+        titleEn: imported.suggestedTitleFa,
+        body: imported.body || '## بخش واردشده\nمتن سند ورد اینجا قرار گرفت.',
+      };
+      onChange('chapterDrafts', [...chapters, nextCh]);
+      setEditMode('chapters');
+      setActiveChapterId(nextCh.id);
+      setStatusNotice(
+        `فایل Word با موفقیت وارد شد (${imported.stats.headings} تیتر، ${imported.stats.paragraphs} پاراگراف، ${imported.stats.tables} جدول).`,
+      );
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'خطا در خواندن فایل Word');
+    }
+  };
+
+  const handleImportBackupJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text()) as Partial<ThesisFormInput>;
+      (Object.keys(parsed) as Array<keyof ThesisFormInput>).forEach((k) => {
+        if (parsed[k] !== undefined) {
+          onChange(k, parsed[k] as ThesisFormInput[typeof k]);
+        }
+      });
+      setStatusNotice('نسخهٔ پشتیبان پروژه (.json) با موفقیت بازیابی شد.');
+    } catch {
+      setExportError('فایل پشتیبان JSON معتبر نیست.');
+    }
+  };
+
+  const handlePersianFix = () => {
+    if (!currentChapter) return;
+    const fixed = persianTypographyFix(currentChapter.body, false);
+    if (fixed !== currentChapter.body) {
+      updateChapter(currentChapter.id, { body: fixed });
+      setStatusNotice('ویراستاری خودکار فارسی (نیم‌فاصله، ی/ک استاندارد و فاصلهٔ علائم نگارشی) انجام شد.');
+    } else {
+      setStatusNotice('متن این فصل از نظر نیم‌فاصله و علائم نگارشی استاندارد است.');
+    }
   };
 
   const handleExportDocx = async () => {
@@ -556,6 +619,14 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
       {exportError && (
         <div className="no-print rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{exportError}</div>
       )}
+      {statusNotice && (
+        <div className="no-print flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-900">
+          <span>{statusNotice}</span>
+          <button type="button" onClick={() => setStatusNotice(null)} className="font-bold text-emerald-700 hover:underline">
+            بستن
+          </button>
+        </div>
+      )}
 
       {/* Mobile switcher */}
       <div className="no-print flex rounded-xl bg-slate-200/70 p-1 lg:hidden">
@@ -598,7 +669,38 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
                   پیوست‌ها ({appendices.length})
                 </button>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => docxImportInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-bold text-sky-900 hover:bg-sky-100"
+                  title="وارد کردن فایل Word (.docx) موجود به‌عنوان فصل جدید"
+                >
+                  <FileUp className="h-3.5 w-3.5" />
+                  <span>ورود Word</span>
+                </button>
+                <input
+                  ref={docxImportInputRef}
+                  type="file"
+                  accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  className="hidden"
+                  onChange={handleImportDocx}
+                />
+                <button
+                  type="button"
+                  onClick={() => jsonImportInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                  title="بازیابی فایل پشتیبان .json"
+                >
+                  <span>بازیابی</span>
+                </button>
+                <input
+                  ref={jsonImportInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  className="hidden"
+                  onChange={handleImportBackupJson}
+                />
                 <button
                   type="button"
                   disabled={!currentChapter || !(undoStack[currentChapter.id]?.length)}
@@ -881,6 +983,31 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
                 <FolderOpen className="h-3.5 w-3.5" />
                 <span>گالری ({form.mediaAssets?.length ?? 0})</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setAcademicOpen(true)}
+                className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
+              >
+                <Layers className="h-3.5 w-3.5" />
+                <span>شعر / الگوریتم / چندتصویری</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTemplatesOpen(true)}
+                className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2.5 py-1.5 text-xs font-bold text-sky-900 hover:bg-sky-100"
+              >
+                <BookOpenCheck className="h-3.5 w-3.5" />
+                <span>الگوهای رشته‌ای</span>
+              </button>
+              <button
+                type="button"
+                onClick={handlePersianFix}
+                className="inline-flex items-center gap-1 rounded-lg bg-teal-50 px-2.5 py-1.5 text-xs font-bold text-teal-900 hover:bg-teal-100"
+                title="اصلاح خودکار نیم‌فاصله‌ها و علائم نگارشی فارسی"
+              >
+                <Wand2 className="h-3.5 w-3.5" />
+                <span>ویراستاری فارسی</span>
+              </button>
             </div>
 
             <textarea
@@ -982,6 +1109,17 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
             .join('\n');
           insertAtCursor(`[[table:${caption}]]\n${normalized}\n[[/table]]`, 'block');
         }}
+      />
+      <TemplateBankModal
+        open={templatesOpen}
+        onClose={() => setTemplatesOpen(false)}
+        onInsertSnippet={(snippet) => insertAtCursor(snippet, 'block')}
+      />
+      <AcademicBlocksModal
+        open={academicOpen}
+        onClose={() => setAcademicOpen(false)}
+        mediaAssets={form.mediaAssets ?? []}
+        onInsertBlock={(snippet) => insertAtCursor(snippet, 'block')}
       />
     </div>
   );

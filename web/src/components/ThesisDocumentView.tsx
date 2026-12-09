@@ -304,6 +304,64 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
                   </div>
                 );
               }
+              if (block.type === 'poem') {
+                return (
+                  <div key={bIdx} className="my-4 space-y-2 py-2">
+                    {block.couplets.map(([m1, m2], cIdx) => (
+                      <div key={cIdx} className="grid grid-cols-2 gap-6 text-center text-sm font-medium text-slate-900">
+                        <span>{m1}</span>
+                        <span>{m2}</span>
+                      </div>
+                    ))}
+                  </div>
+                );
+              }
+              if (block.type === 'algorithm') {
+                return (
+                  <div key={bIdx} className="my-4 border-y-2 border-slate-900 bg-slate-50/60 px-4 py-3 space-y-2">
+                    <p className="border-b border-slate-300 pb-1.5 text-xs font-extrabold text-slate-900">{block.title}</p>
+                    <ol className={`list-decimal space-y-1 text-xs leading-6 text-slate-800 ${isEnMain ? 'pl-5' : 'pr-5'}`}>
+                      {block.steps.map((st, sIdx) => (
+                        <li key={sIdx} dangerouslySetInnerHTML={{ __html: renderInlineText(st, chapterFootnotes, crossRefs) }} />
+                      ))}
+                    </ol>
+                  </div>
+                );
+              }
+              if (block.type === 'source') {
+                return (
+                  <div key={bIdx} className="my-3 rounded-xl border border-amber-200 bg-amber-50/40 p-4 space-y-1">
+                    <p className="text-xs font-extrabold text-amber-900">{block.title}</p>
+                    <p
+                      className="text-sm leading-7 text-slate-800"
+                      dangerouslySetInnerHTML={{ __html: renderInlineText(block.body, chapterFootnotes, crossRefs) }}
+                    />
+                  </div>
+                );
+              }
+              if (block.type === 'subfigures') {
+                figNum += 1;
+                return (
+                  <figure key={bIdx} className="my-4 space-y-2">
+                    <div className={`grid gap-3 ${block.items.length >= 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+                      {block.items.map((item, idx) => {
+                        const asset = mediaById.get(item.mediaId);
+                        const src = asset ? asset.dataBase64 : './assets/img/lion.jpg';
+                        return (
+                          <div key={idx} className="rounded-lg border border-slate-100 bg-slate-50/40 p-2 text-center space-y-1">
+                            <img src={src} alt={item.caption} className="mx-auto max-h-48 object-contain" />
+                            {item.caption && <p className="text-[11px] font-semibold text-slate-600">{item.caption}</p>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <figcaption className="text-center text-xs font-bold text-slate-700">
+                      {isEnMain ? `Figure ${chNum}-${figNum}: ` : `شکل ${chNum}-${figNum}: `}
+                      {block.caption}
+                    </figcaption>
+                  </figure>
+                );
+              }
               if (block.type === 'quote') {
                 return (
                   <blockquote

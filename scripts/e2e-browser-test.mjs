@@ -428,6 +428,42 @@ try {
   })()`);
   await new Promise((r) => setTimeout(r, 200));
 
+  // Open AcademicBlocksModal and insert poem
+  await cdp.eval(`(() => {
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('شعر / الگوریتم / چندتصویری'));
+    if (!btn) throw new Error('Missing AcademicBlocks button');
+    btn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  await cdp.eval(`(() => {
+    const insertBtn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'درج شعر در متن');
+    if (!insertBtn) throw new Error('Missing Poem insert button');
+    insertBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+
+  // Open TemplateBankModal and insert first template
+  await cdp.eval(`(() => {
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('الگوهای رشته‌ای'));
+    if (!btn) throw new Error('Missing TemplateBank button');
+    btn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  await cdp.eval(`(() => {
+    const insertBtn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'درج الگو');
+    if (!insertBtn) throw new Error('Missing Template insert button');
+    insertBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+
+  // Click Persian Typography Fixer
+  await cdp.eval(`(() => {
+    const btn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('ویراستاری فارسی'));
+    if (!btn) throw new Error('Missing Persian Fix button');
+    btn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+
   // Toggle Outline & Quality Checklist
   await cdp.eval(`(() => {
     const qaBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('ساختار و چک کیفیت'));
@@ -464,6 +500,8 @@ try {
       hasLot: text.includes('فهرست جداول'),
       hasFootnotes: text.includes('پانویس‌ها') && text.includes('پانویس آزمایشی استودیو'),
       hasTheorem: text.includes('قضیه همگرایی سیستم آزمایشی برقرار است'),
+      hasPoem: text.includes('توانا بود هر که دانا بود'),
+      hasTemplate: text.includes('بیان مسئله و انگیزهٔ پژوهش'),
       hasQaChecklist: text.includes('چک‌لیست کیفیت پیش از تحویل'),
       hasWordCount: text.includes('تعداد کل واژه‌ها:'),
       hasChapter6: text.includes('فصل 6'),
@@ -475,6 +513,8 @@ try {
   assert.ok(studioAssertions.hasToc && studioAssertions.hasLof && studioAssertions.hasLot, 'Live Studio preview should generate ToC/LoF/LoT');
   assert.ok(studioAssertions.hasFootnotes, 'Live Studio preview should render numbered footnotes');
   assert.ok(studioAssertions.hasTheorem, 'Live Studio preview should render theorem callout');
+  assert.ok(studioAssertions.hasPoem, 'Live Studio preview should render two-column poem');
+  assert.ok(studioAssertions.hasTemplate, 'Live Studio preview should render inserted discipline template');
   assert.ok(studioAssertions.hasQaChecklist, 'Studio should render QA checklist');
   assert.ok(studioAssertions.hasWordCount, 'Live Studio should show live word counter');
   assert.ok(studioAssertions.hasChapter6, 'Add Chapter should create فصل 6');

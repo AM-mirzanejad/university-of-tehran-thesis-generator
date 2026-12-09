@@ -16,6 +16,7 @@ import {
   getDegreeProfile,
   parseChapterBody,
   parseInlineTokens,
+  persianTypographyFix,
   renderChapterDraftToLatex,
   validateThesisInput,
   type AssetBundle,
@@ -438,5 +439,63 @@ describe('Online Studio chapter parser & Word (.docx) builder', () => {
     expect(docXml).toContain('قضیه (همگرایی مدل)');
     expect(docXml).toContain('کدهای تکمیلی');
     expect(docXml).toContain('گرادیان کاهشی');
+  });
+
+  it('supports Persian ZWNJ typography fixer, two-column poems, algorithms, legal sources, and side-by-side subfigures', async () => {
+    const rawText = 'این روش مي شود در کتاب ها به كار رود $x_1 + y_2$ و @cite[Ref2026].';
+    const fixed = persianTypographyFix(rawText, false);
+    expect(fixed).toContain('می\u200cشود');
+    expect(fixed).toContain('کتاب\u200cها');
+    expect(fixed).toContain('کار');
+    expect(fixed).toContain('$x_1 + y_2$');
+    expect(fixed).toContain('@cite[Ref2026]');
+
+    const assets = createMockAssets();
+    const tinyPngBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+    const input = {
+      ...createDefaultFormInput('msc', 'ece'),
+      chapterDrafts: [
+        {
+          id: 'ch1',
+          titleFa: 'فصل بین‌رشته‌ای',
+          titleEn: 'Interdisciplinary',
+          body: [
+            ':::poem',
+            'توانا بود هر که دانا بود | ز دانش دل پیر برنا بود',
+            ':::',
+            ':::algorithm الگوریتم آموزش',
+            'ورودی داده خام',
+            'خروجی مدل بهینه',
+            ':::',
+            ':::source ماده ۱۰ قانون مدنی',
+            'قراردادهای خصوصی نافذ است.',
+            ':::',
+            ':::figures مقایسه دو تصویر',
+            '![(الف) تصویر پایه](media:m1)',
+            '![(ب) تصویر خروجی](media:m2)',
+            ':::',
+          ].join('\n'),
+        },
+      ],
+      mediaAssets: [
+        { id: 'm1', filename: 'img1.png', mimeType: 'image/png', dataBase64: tinyPngBase64 },
+        { id: 'm2', filename: 'img2.png', mimeType: 'image/png', dataBase64: tinyPngBase64 },
+      ],
+    };
+
+    const files = buildThesisProject(input, assets);
+    expect(files['tex/ch1.tex']).toContain('توانا بود هر که دانا بود');
+    expect(files['tex/ch1.tex']).toContain('\\begin{framed}');
+    expect(files['tex/ch1.tex']).toContain('\\begin{minipage}');
+
+    const docxBytes = await createThesisDocxBytes(input, assets);
+    const docxZip = await JSZip.loadAsync(docxBytes);
+    const docXml = await docxZip.file('word/document.xml')?.async('string');
+    expect(docXml).toContain('توانا بود هر که دانا بود');
+    expect(docXml).toContain('الگوریتم آموزش');
+    expect(docXml).toContain('ماده ۱۰ قانون مدنی');
+    expect(docXml).toContain('مقایسه دو تصویر');
   });
 });
