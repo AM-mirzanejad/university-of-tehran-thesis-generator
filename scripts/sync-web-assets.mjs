@@ -22,6 +22,9 @@ const filesToCopy = [
   ['img/lion.jpg', 'img/lion.jpg'],
 ];
 
+// Also copy llms.txt to web/public/ for AI search & crawler discovery
+fs.copyFileSync(path.join(repoRoot, 'llms.txt'), path.join(repoRoot, 'web', 'public', 'llms.txt'));
+
 const utConfig = JSON.parse(fs.readFileSync(path.join(repoRoot, 'config/university/ut.json'), 'utf8'));
 for (const profile of utConfig.fontProfiles) {
   for (const fontFile of profile.fonts) {

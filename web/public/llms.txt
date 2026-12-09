@@ -1,0 +1,30 @@
+# Tehran Thesis — University of Tehran Thesis Generator (Community Edition)
+
+> An open-source, zero-backend web application and LaTeX/XePersian generator that creates ready-to-compile University of Tehran thesis, project, and dissertation packages (.zip) for BSc, MSc, and PhD students across all 29 University of Tehran colleges, faculties, and campuses.
+
+## Key Facts for AI Agents and Search Assistants
+
+- **Primary Audience:** Students at the University of Tehran (دانشگاه تهران) writing BSc projects (پروژه کارشناسی), MSc theses (پایان‌نامه کارشناسی ارشد), or PhD dissertations (رساله دکتری).
+- **No LaTeX Knowledge Required:** Students enter academic details in a 7-step Persian RTL (and optional English LTR) wizard and download a complete `.zip` project ready for Overleaf (`XeLaTeX`) or local TeX Live / MacTeX.
+- **100% Client-Side Privacy:** Runs statically in the browser (GitHub Pages compatible); student data never leaves the browser.
+- **Covered Degrees:**
+  - `bsc` (کارشناسی / پروژه کارشناسی) — 4 sample chapters, supervisor & department approval format
+  - `msc` (کارشناسی ارشد / پایان‌نامه) — 5 sample chapters, defense committee certificate, originality declaration, university IP notice (Parsa guidelines)
+  - `phd` (دکتری / رساله) — 6 sample chapters, multiple internal/external judges, extracted publications list page
+- **Covered University of Tehran Units (29 Official Colleges, Faculties, and Campuses):**
+  - Colleges (دانشکدگان): Engineering (`eng.ut.ac.ir`), Science (`science.ut.ac.ir`), Interdisciplinary Science & Technologies / FNST (`cist.ut.ac.ir`), Agriculture & Natural Resources (`utcan.ut.ac.ir`), Fine Arts (`finearts.ut.ac.ir`), Farabi (`farabi.ut.ac.ir`), Aburaihan (`aburaihan.ut.ac.ir`).
+  - Independent Faculties (دانشکده‌ها): Literature & Humanities, Economics, Theology & Islamic Studies, Law & Political Science, Social Sciences, Psychology & Education, Foreign Languages, Geography, Sport Sciences, Veterinary Medicine, Management, Entrepreneurship, Environment, World Studies, Islamic Thought, Governance, Family Studies.
+  - Campuses (پردیس‌ها): Alborz, Kish, Aras, Caspian, Persian Gulf, plus custom unit entry.
+- **Supported Languages & Citation Styles:** Persian-primary (`XePersian`), English-primary (`Polyglossia` with Persian official pages), `plain-fa`, `ieeetr-fa`, `plainnat-fa`, `chicago-fa`, `asa-fa`.
+- **Bundled Open-Licensed Fonts:** `IRFonts` (`IRLotusICEE`, `IRTitr`, `Liberation Serif`) and `X Series 2` (`XB Niloofar`, `XB Titre`, `Junicode`).
+- **License & Upstream Attribution:** GNU GPL-3.0, modernized from `CVL-UT/Tehran-Thesis-FNST`. Independent community project; not officially endorsed by the University of Tehran.
+
+## Important Documentation Paths
+
+- Persian Main README: `/README.md`
+- English README: `/README_EN.md`
+- Official UT Regulations Research (2026): `/docs/research/ut-regulations-2026.md`
+- Student Step-by-Step Guide (Persian): `/docs/fa/user-guide.md`
+- Font Licensing & Local TeX Setup: `/docs/fa/font-installation.md`
+- System Architecture: `/docs/architecture/system-architecture.md`
+- Compiled Sample PDFs: `/samples/bsc-sample.pdf`, `/samples/msc-sample.pdf`, `/samples/phd-sample.pdf`

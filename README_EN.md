@@ -1,6 +1,10 @@
-# Tehran Thesis — Community Edition
+# University of Tehran Thesis Generator (`university-of-tehran-thesis-generator`)
 
-**An open-source automated thesis template generator designed for students of the University of Tehran.**
+**Tehran Thesis — Community Edition: Automated LaTeX / XePersian / Overleaf Thesis, Project & Dissertation Template Generator for All 29 University of Tehran Colleges, Faculties, and Campuses (BSc, MSc, PhD)**
+
+[![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-0ea5e9?style=flat-square)](https://am-mirzanejad.github.io/university-of-tehran-thesis-generator/)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=flat-square)](LICENSE)
+[![AI Ready](https://img.shields.io/badge/AI_Discovery-llms.txt-8b5cf6?style=flat-square)](llms.txt)
 
 > [!IMPORTANT]
 > **Disclaimer:** *Tehran Thesis — Community Edition* is an independent open-source project and is **not officially endorsed by the University of Tehran**. Official academic acceptance and exact formatting compliance must always be confirmed with your faculty and department.

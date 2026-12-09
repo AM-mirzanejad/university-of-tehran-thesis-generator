@@ -2,7 +2,7 @@ name: Deploy Web App to GitHub Pages
 
 on:
   push:
-    branches: [ "master", "main" ]
+    branches: [ "master", "main", "modernization/2026" ]
   workflow_dispatch:
 
 permissions:
