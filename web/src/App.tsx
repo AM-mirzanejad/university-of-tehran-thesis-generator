@@ -53,7 +53,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="print-flex-root min-h-screen flex flex-col bg-slate-50 text-slate-900">
       {/* Header */}
       <header className="no-print sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -113,7 +113,7 @@ export function App() {
       </header>
 
       {/* Main Content */}
-      <main className={`mx-auto w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 space-y-6 ${studioOpen ? 'max-w-7xl' : 'max-w-5xl'}`}>
+      <main className={`print-main mx-auto w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 space-y-6 ${studioOpen ? 'max-w-7xl' : 'max-w-5xl'}`}>
         {studioOpen ? (
           <Suspense fallback={<div className="py-12 text-center text-sm text-slate-500">در حال بارگذاری ویرایشگر آنلاین...</div>}>
             <ThesisStudio

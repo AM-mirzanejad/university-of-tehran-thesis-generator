@@ -26,6 +26,7 @@ export function PdfImportModal({
   const [startPage, setStartPage] = useState<number>(1);
   const [endPage, setEndPage] = useState<number>(1);
   const [autoFixPersian, setAutoFixPersian] = useState<boolean>(true);
+  const [joinParagraphLines, setJoinParagraphLines] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(false);
   const [progress, setProgress] = useState<{ current: number; total: number }>({ current: 0, total: 0 });
   const [error, setError] = useState<string | null>(null);
@@ -60,9 +61,15 @@ export function PdfImportModal({
     setError(null);
     setProgress({ current: 0, total: Math.max(1, endPage - startPage + 1) });
     try {
-      const pages = await extractPdfPages(file, startPage, endPage, (current, total) => {
-        setProgress({ current, total });
-      });
+      const pages = await extractPdfPages(
+        file,
+        startPage,
+        endPage,
+        (current, total) => {
+          setProgress({ current, total });
+        },
+        { joinParagraphLines, cleanPersianArtifacts: autoFixPersian },
+      );
       const detected = detectSectionsFromPages(pages).map((sec) => ({
         ...sec,
         body: autoFixPersian ? persianTypographyFix(sec.body, false) : sec.body,
@@ -150,11 +157,20 @@ export function PdfImportModal({
                 <label className="inline-flex items-center gap-1.5 text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
+                    checked={joinParagraphLines}
+                    onChange={(e) => setJoinParagraphLines(e.target.checked)}
+                    className="rounded"
+                  />
+                  <span>اتصال هوشمند خطوط پاراگراف (حذف Enterهای اضافه)</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
                     checked={autoFixPersian}
                     onChange={(e) => setAutoFixPersian(e.target.checked)}
                     className="rounded"
                   />
-                  <span>اصلاح خودکار نیم‌فاصله‌های فارسی</span>
+                  <span>اصلاح نیم‌فاصله و حروف PDF فارسی</span>
                 </label>
                 <button
                   type="button"

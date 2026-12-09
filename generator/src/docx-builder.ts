@@ -441,7 +441,24 @@ export async function createThesisDocxBytes(
           }),
         );
       } else if (block.type === 'paragraph') {
-        children.push(pInline(block.text, { rtl: !isEnMain, crossRefs }, registerFootnote));
+        const paraRtl = block.dir ? block.dir === 'rtl' : !isEnMain;
+        const alignMap = {
+          left: AlignmentType.LEFT,
+          center: AlignmentType.CENTER,
+          right: AlignmentType.RIGHT,
+          justify: AlignmentType.JUSTIFIED,
+        } as const;
+        children.push(
+          pInline(
+            block.text,
+            {
+              rtl: paraRtl,
+              ...(block.align ? { align: alignMap[block.align] } : {}),
+              crossRefs,
+            },
+            registerFootnote,
+          ),
+        );
       } else if (block.type === 'callout') {
         const headingLabel = `${calloutTitleFa(block.kind, isEnMain)}${block.title ? ` (${block.title})` : ''}: `;
         children.push(

@@ -11,6 +11,8 @@ import type {
 } from './types.js';
 
 export type CalloutKind = 'theorem' | 'definition' | 'lemma' | 'example' | 'remark';
+export type BlockAlign = 'right' | 'center' | 'left' | 'justify';
+export type BlockDir = 'rtl' | 'ltr';
 
 export type ChapterBlock =
   | { type: 'heading2'; text: string }
@@ -27,7 +29,7 @@ export type ChapterBlock =
   | { type: 'list'; items: string[] }
   | { type: 'orderedList'; items: string[] }
   | { type: 'code'; lang: string; code: string }
-  | { type: 'paragraph'; text: string };
+  | { type: 'paragraph'; text: string; align?: BlockAlign; dir?: BlockDir };
 
 export type InlineToken =
   | { type: 'text'; value: string }
@@ -187,6 +189,30 @@ export function parseChapterBody(body: string): ChapterBlock[] {
         i += 1;
       }
       blocks.push({ type: 'orderedList', items });
+      continue;
+    }
+
+    // Aligned or directional paragraph block: :::align left|center|right|justify [rtl|ltr] or :::ltr
+    const alignMatch = trimmed.match(/^:::(?:align\s+(right|center|left|justify)(?:\s+(rtl|ltr))?|(ltr))$/);
+    if (alignMatch) {
+      const isLtrShort = alignMatch[3] === 'ltr';
+      const align = (isLtrShort ? 'left' : alignMatch[1]) as BlockAlign;
+      const dir = (isLtrShort ? 'ltr' : alignMatch[2]) as BlockDir | undefined;
+      const bodyLines: string[] = [];
+      i += 1;
+      while (i < lines.length && lines[i].trim() !== ':::') {
+        bodyLines.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length) i += 1;
+      const paras = bodyLines
+        .join('\n')
+        .split(/\n\s*\n+/)
+        .map((p) => p.replace(/\n+/g, ' ').trim())
+        .filter(Boolean);
+      for (const p of paras) {
+        blocks.push({ type: 'paragraph', text: p, align, ...(dir ? { dir } : {}) });
+      }
       continue;
     }
 
@@ -435,7 +461,7 @@ export function countChapterWords(body: string): number {
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/!\[.*?\]\(media:[^)]+\)/g, ' ')
     .replace(/\[\[\/?table(?::[^\]]*)?\]\]/g, ' ')
-    .replace(/:::(?:theorem|definition|lemma|example|remark)?[^\n]*/g, ' ')
+    .replace(/:::(?:theorem|definition|lemma|example|remark|align|ltr)?[^\n]*/g, ' ')
     .replace(/@(?:cite|gls|ref)\[[^\]]+\]/g, ' ')
     .replace(/@fn\[([^\]]+)\]/g, ' $1 ')
     .replace(/[#>*_`|\-]/g, ' ');
@@ -469,7 +495,19 @@ export function renderChapterDraftToLatex(
     } else if (block.type === 'heading3') {
       out.push(`\\subsection{${escapeLatex(block.text)}}`, '');
     } else if (block.type === 'paragraph') {
-      out.push(inlineTextToLatex(block.text, crossRefs), '');
+      let texBody = inlineTextToLatex(block.text, crossRefs);
+      if (block.dir === 'ltr' && !isEn) {
+        texBody = `\\begin{latin}\n${texBody}\n\\end{latin}`;
+      }
+      if (block.align === 'center') {
+        out.push(`\\begin{center}`, texBody, `\\end{center}`, '');
+      } else if (block.align === 'left') {
+        out.push(`\\begin{flushleft}`, texBody, `\\end{flushleft}`, '');
+      } else if (block.align === 'right') {
+        out.push(`\\begin{flushright}`, texBody, `\\end{flushright}`, '');
+      } else {
+        out.push(texBody, '');
+      }
     } else if (block.type === 'quote') {
       out.push(`\\begin{quote}`, inlineTextToLatex(block.text, crossRefs), `\\end{quote}`, '');
     } else if (block.type === 'callout') {
@@ -572,6 +610,82 @@ export function renderChapterDraftToLatex(
   }
 
   return out.join('\n');
+}
+
+/**
+ * Serializes structured ChapterBlock[] back into canonical Studio Markdown.
+ * Enables lossless round-tripping when editing blocks directly inside Live Preview.
+ */
+export function serializeChapterBlocks(blocks: ChapterBlock[]): string {
+  return blocks
+    .map((block) => {
+      switch (block.type) {
+        case 'heading2':
+          return `## ${block.text}`;
+        case 'heading3':
+          return `### ${block.text}`;
+        case 'math':
+          return `$$\n${block.tex}\n$$`;
+        case 'figure':
+          return `![${block.caption}](media:${block.mediaId})`;
+        case 'subfigures':
+          return [
+            `:::figures ${block.caption}`,
+            ...block.items.map((item) => `![${item.caption}](media:${item.mediaId})`),
+            ':::',
+          ].join('\n');
+        case 'table':
+          return [
+            `[[table:${block.caption}]]`,
+            ...block.rows.map((r) => r.join('\t')),
+            '[[/table]]',
+          ].join('\n');
+        case 'callout':
+          return [
+            `:::${block.kind}${block.title ? ` ${block.title}` : ''}`,
+            block.body,
+            ':::',
+          ].join('\n');
+        case 'poem':
+          return [
+            ':::poem',
+            ...block.couplets.map(([m1, m2]) => `${m1} | ${m2}`),
+            ':::',
+          ].join('\n');
+        case 'algorithm':
+          return [
+            `:::algorithm ${block.title}`,
+            ...block.steps,
+            ':::',
+          ].join('\n');
+        case 'source':
+          return [
+            `:::source ${block.title}`,
+            block.body,
+            ':::',
+          ].join('\n');
+        case 'quote':
+          return block.text
+            .split('\n')
+            .map((l) => `> ${l}`)
+            .join('\n');
+        case 'list':
+          return block.items.map((item) => `- ${item}`).join('\n');
+        case 'orderedList':
+          return block.items.map((item, idx) => `${idx + 1}. ${item}`).join('\n');
+        case 'code':
+          return `\`\`\`${block.lang}\n${block.code}\n\`\`\``;
+        case 'paragraph':
+          if (block.dir === 'ltr' && (!block.align || block.align === 'left')) {
+            return `:::ltr\n${block.text}\n:::`;
+          }
+          if (block.align || block.dir) {
+            return `:::align ${block.align ?? 'right'}${block.dir ? ` ${block.dir}` : ''}\n${block.text}\n:::`;
+          }
+          return block.text;
+      }
+    })
+    .join('\n\n');
 }
 
 export function createDefaultChapterDrafts(

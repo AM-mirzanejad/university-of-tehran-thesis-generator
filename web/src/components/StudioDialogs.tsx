@@ -32,10 +32,18 @@ const MATH_PRESETS = [
   { label: 'جمع سیگما', tex: '\\sum_{i=1}^{N} x_i^2' },
   { label: 'انتگرال', tex: '\\int_{a}^{b} f(x)\\,dx' },
   { label: 'ماتریس', tex: '\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}' },
+  { label: 'تابع چندضابطه‌ای', tex: 'f(x) = \\begin{cases} x^2 & x \\ge 0 \\\\ 0 & x < 0 \\end{cases}' },
   { label: 'تابع خطا (ML)', tex: '\\mathcal{L}(\\theta) = \\frac{1}{N}\\sum_{i=1}^{N} (y_i - \\hat{y}_i)^2' },
+  { label: 'معیار F1', tex: 'F_1 = \\frac{2 \\cdot \\text{Precision} \\cdot \\text{Recall}}{\\text{Precision} + \\text{Recall}}' },
+  { label: 'فرمول کوکران', tex: 'n = \\frac{z^2 p q}{d^2}' },
   { label: 'مشتق جزئی', tex: '\\frac{\\partial f}{\\partial x} = 0' },
   { label: 'بُردار و نرم', tex: '\\|\\mathbf{w}\\|_2 \\le \\epsilon' },
   { label: 'توزیع نرمال', tex: 'p(x) = \\frac{1}{\\sqrt{2\\pi\\sigma^2}} e^{-\\frac{(x-\\mu)^2}{2\\sigma^2}}' },
+];
+
+const MATH_SYMBOLS = [
+  '\\alpha', '\\beta', '\\gamma', '\\theta', '\\lambda', '\\mu', '\\sigma',
+  '\\Sigma', '\\Pi', '\\pm', '\\le', '\\ge', '\\neq', '\\approx', '\\in', '\\forall', '\\infty', '\\rightarrow',
 ];
 
 export function MathModal({ open, onClose, onInsert }: MathModalProps) {
@@ -74,6 +82,21 @@ export function MathModal({ open, onClose, onInsert }: MathModalProps) {
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
               >
                 {p.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5" dir="ltr">
+            <span className="text-[10px] font-bold text-slate-500 mr-1">Symbols:</span>
+            {MATH_SYMBOLS.map((sym) => (
+              <button
+                key={sym}
+                type="button"
+                onClick={() => setTex((prev) => `${prev}${prev.endsWith(' ') || !prev ? '' : ' '}${sym}`)}
+                className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-mono text-slate-800 hover:bg-sky-50"
+                title={sym}
+              >
+                {sym}
               </button>
             ))}
           </div>
@@ -558,6 +581,60 @@ export function TableModal({ open, onClose, onInsertTable }: TableModalProps) {
               </button>
             </div>
           )}
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-bold text-slate-500">قالب آماده جدول:</span>
+            {[
+              {
+                label: 'ماتریس درهم‌ریختگی',
+                caption: 'ماتریس درهم‌ریختگی (Confusion Matrix)',
+                rows: [
+                  ['واقعی / پیش‌بینی', 'مثبت (پیش‌بینی)', 'منفی (پیش‌بینی)'],
+                  ['مثبت (واقعی)', 'TP = ۲۸۴', 'FN = ۱۴'],
+                  ['منفی (واقعی)', 'FP = ۹', 'TN = ۲۹۳'],
+                ],
+              },
+              {
+                label: 'مقایسه روش‌ها',
+                caption: 'مقایسهٔ عملکرد روش‌های مرجع و پیشنهادی',
+                rows: [
+                  ['مدل / روش', 'Accuracy (%)', 'Precision (%)', 'Recall (%)', 'F1-Score (%)'],
+                  ['روش پایه', '۸۶.۴', '۸۵.۱', '۸۴.۷', '۸۴.۹'],
+                  ['روش پیشنهادی', '۹۴.۸', '۹۴.۳', '۹۳.۹', '۹۴.۱'],
+                ],
+              },
+              {
+                label: 'جدول آماری APA',
+                caption: 'شاخص‌های توصیفی و آزمون فرضیه (APA)',
+                rows: [
+                  ['متغیر', 'میانگین', 'انحراف معیار', 'آماره t', 'سطح معناداری (p)'],
+                  ['متغیر مستقل', '۳.۸۴', '۰.۶۲', '۶.۴۲', '۰.۰۰۱'],
+                  ['متغیر وابسته', '۳.۹۱', '۰.۵۸', '۷.۱۵', '۰.۰۰۱'],
+                ],
+              },
+              {
+                label: 'جدول ANOVA',
+                caption: 'نتایج تجزیه واریانس (ANOVA)',
+                rows: [
+                  ['منبع تغییرات', 'df', 'مجموع مربعات', 'میانگین مربعات', 'آماره F', 'P-value'],
+                  ['تیمار', '۳', '۴۲.۱۸', '۱۴.۰۶', '۸.۹۴', '۰.۰۰۲'],
+                  ['خطا', '۸', '۱۲.۵۸', '۱.۵۷', '-', '-'],
+                ],
+              },
+            ].map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => {
+                  setCaption(preset.caption);
+                  setGrid(preset.rows);
+                }}
+                className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-900 hover:bg-indigo-100"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
 
           <div className="flex flex-wrap gap-1.5">
             <button type="button" onClick={addRow} className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold hover:bg-slate-200">

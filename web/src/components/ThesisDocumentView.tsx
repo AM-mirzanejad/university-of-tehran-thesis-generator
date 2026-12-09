@@ -1,5 +1,17 @@
 import katex from 'katex';
-import { useMemo } from 'react';
+import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
 import {
   extractCrossReferenceTargets,
   extractDocumentOutline,
@@ -9,7 +21,11 @@ import {
   parseInlineTokens,
   resolveAppendixDrafts,
   resolveChapterDrafts,
+  serializeChapterBlocks,
+  type BlockAlign,
+  type BlockDir,
   type CalloutKind,
+  type ChapterBlock,
   type CrossReferenceTarget,
   type ThesisFormInput,
 } from '@generator/index';
@@ -17,7 +33,25 @@ import {
 interface ThesisDocumentViewProps {
   form: ThesisFormInput;
   fontLoaded?: boolean;
+  editable?: boolean;
+  onUpdateChapterBody?: (chapterId: string, nextBody: string) => void;
+  onUpdateFormField?: <K extends keyof ThesisFormInput>(key: K, value: ThesisFormInput[K]) => void;
 }
+
+type EditingTarget =
+  | {
+      kind: 'block';
+      chapterId: string;
+      blockIndex: number;
+      text: string;
+      align?: BlockAlign;
+      dir?: BlockDir;
+    }
+  | {
+      kind: 'meta';
+      field: 'titleFa' | 'abstractFa' | 'acknowledgementFa' | 'dedicationFa';
+      value: string;
+    };
 
 function escapeHtml(str: string): string {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -70,7 +104,14 @@ function renderInlineText(
     .join('');
 }
 
-export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps) {
+export function ThesisDocumentView({
+  form,
+  fontLoaded,
+  editable = false,
+  onUpdateChapterBody,
+  onUpdateFormField,
+}: ThesisDocumentViewProps) {
+  const [editing, setEditing] = useState<EditingTarget | null>(null);
   const degree = getDegreeProfile(form.degree);
   const faculty = form.facultyId === 'custom' ? null : getFacultyProfile(form.facultyId);
   const facultyFa = (form.customFacultyFa || faculty?.displayNameFa || 'دانشکده مربوطه').trim();
@@ -98,11 +139,76 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
 
   const isEnMain = form.mainLanguage === 'en';
 
+  const commitBlockEdit = (
+    chapterId: string,
+    blocks: ChapterBlock[],
+    blockIndex: number,
+    text: string,
+    align?: BlockAlign,
+    dir?: BlockDir,
+  ) => {
+    if (!onUpdateChapterBody) return;
+    const next = blocks.map((b, idx) => {
+      if (idx !== blockIndex) return b;
+      if (b.type === 'paragraph') {
+        return { ...b, text: text.trim(), align, dir };
+      }
+      if (b.type === 'heading2' || b.type === 'heading3' || b.type === 'quote') {
+        return { ...b, text: text.trim() };
+      }
+      if (b.type === 'callout' || b.type === 'source') {
+        return { ...b, body: text.trim() };
+      }
+      return b;
+    });
+    onUpdateChapterBody(chapterId, serializeChapterBlocks(next));
+    setEditing(null);
+  };
+
+  const moveBlock = (chapterId: string, blocks: ChapterBlock[], blockIndex: number, delta: -1 | 1) => {
+    if (!onUpdateChapterBody) return;
+    const targetIdx = blockIndex + delta;
+    if (targetIdx < 0 || targetIdx >= blocks.length) return;
+    const copy = [...blocks];
+    const [moved] = copy.splice(blockIndex, 1);
+    copy.splice(targetIdx, 0, moved);
+    onUpdateChapterBody(chapterId, serializeChapterBlocks(copy));
+    setEditing(null);
+  };
+
+  const deleteBlock = (chapterId: string, blocks: ChapterBlock[], blockIndex: number) => {
+    if (!onUpdateChapterBody) return;
+    const copy = blocks.filter((_, idx) => idx !== blockIndex);
+    onUpdateChapterBody(chapterId, serializeChapterBlocks(copy));
+    setEditing(null);
+  };
+
+  const insertParagraphBelow = (chapterId: string, blocks: ChapterBlock[], blockIndex: number) => {
+    if (!onUpdateChapterBody) return;
+    const newPara: ChapterBlock = { type: 'paragraph', text: 'بند جدید — برای ویرایش روی این متن کلیک کنید.' };
+    const copy = [...blocks];
+    copy.splice(blockIndex + 1, 0, newPara);
+    onUpdateChapterBody(chapterId, serializeChapterBlocks(copy));
+    setEditing({
+      kind: 'block',
+      chapterId,
+      blockIndex: blockIndex + 1,
+      text: newPara.text,
+    });
+  };
+
   return (
     <div
       className="print-document-root mx-auto max-w-3xl space-y-6 text-slate-900"
       style={{ fontFamily: docFont }}
     >
+      {editable && (
+        <div className="no-print flex items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs text-sky-900">
+          <span>
+            <strong>ویرایش مستقیم در پیش‌نمایش فعال است:</strong> روی عنوان، چکیده یا هر بند/تیتر کلیک کنید تا مستقیماً ویرایش، تراز یا جابه‌جا شود.
+          </span>
+        </div>
+      )}
       {/* 1. Cover / Title Page */}
       <section className="print-page-break rounded-2xl border border-slate-200 bg-white p-8 shadow-xs text-center space-y-6">
         <img src="./assets/img/logo.png" alt="آرم دانشگاه تهران" className="mx-auto h-20 w-auto object-contain" />
@@ -119,9 +225,40 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
             : `${projectLabel} برای دریافت درجهٔ ${degree.labelFa} در رشتهٔ ${form.subjectFa || '---'}${form.fieldFa ? ` گرایش ${form.fieldFa}` : ''}`}
         </div>
 
-        <h1 className="py-4 text-2xl font-extrabold leading-relaxed text-slate-950">
-          {form.titleFa || 'عنوان پایان‌نامه / رساله'}
-        </h1>
+        {editable && editing?.kind === 'meta' && editing.field === 'titleFa' ? (
+          <div className="no-print mx-auto max-w-xl space-y-2 rounded-xl border border-sky-300 bg-sky-50/70 p-3">
+            <input
+              type="text"
+              autoFocus
+              value={editing.value}
+              onChange={(e) => setEditing({ ...editing, value: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-center text-lg font-bold"
+            />
+            <div className="flex justify-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  onUpdateFormField?.('titleFa', editing.value);
+                  setEditing(null);
+                }}
+                className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1 font-bold text-white"
+              >
+                <Check className="h-3.5 w-3.5" /> ذخیره عنوان
+              </button>
+              <button type="button" onClick={() => setEditing(null)} className="rounded-lg border border-slate-300 bg-white px-3 py-1">
+                لغو
+              </button>
+            </div>
+          </div>
+        ) : (
+          <h1
+            onClick={() => editable && onUpdateFormField && setEditing({ kind: 'meta', field: 'titleFa', value: form.titleFa })}
+            title={editable ? 'کلیک برای ویرایش مستقیم عنوان' : undefined}
+            className={`py-4 text-2xl font-extrabold leading-relaxed text-slate-950 ${editable && onUpdateFormField ? 'cursor-text rounded-xl hover:bg-sky-50/60 hover:ring-1 hover:ring-sky-300' : ''}`}
+          >
+            {form.titleFa || 'عنوان پایان‌نامه / رساله'}
+          </h1>
+        )}
 
         <div className="space-y-1">
           <p className="text-xs text-slate-500">نگارنده</p>
@@ -264,25 +401,182 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
             </h2>
 
             {blocks.map((block, bIdx) => {
+              const isEditingThisBlock =
+                editable && editing?.kind === 'block' && editing.chapterId === ch.id && editing.blockIndex === bIdx;
+
+              if (isEditingThisBlock) {
+                const isPara = block.type === 'paragraph';
+                return (
+                  <div
+                    key={bIdx}
+                    className="no-print my-2 rounded-xl border-2 border-sky-400 bg-sky-50/50 p-3 space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-sky-200 pb-2 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-1">
+                        {isPara && (
+                          <>
+                            {(
+                              [
+                                { id: 'right', label: 'راست', icon: AlignRight },
+                                { id: 'center', label: 'وسط', icon: AlignCenter },
+                                { id: 'left', label: 'چپ', icon: AlignLeft },
+                                { id: 'justify', label: 'هم‌تراز', icon: AlignJustify },
+                              ] as const
+                            ).map((al) => {
+                              const Icon = al.icon;
+                              const active = (editing.align ?? 'justify') === al.id;
+                              return (
+                                <button
+                                  key={al.id}
+                                  type="button"
+                                  onClick={() => setEditing({ ...editing, align: al.id })}
+                                  className={`inline-flex items-center gap-1 rounded px-2 py-1 font-semibold ${active ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}
+                                  title={al.label}
+                                >
+                                  <Icon className="h-3 w-3" />
+                                </button>
+                              );
+                            })}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditing({
+                                  ...editing,
+                                  dir: (editing.dir ?? (isEnMain ? 'ltr' : 'rtl')) === 'rtl' ? 'ltr' : 'rtl',
+                                })
+                              }
+                              className="rounded border border-slate-300 bg-white px-2 py-1 font-mono font-bold text-slate-800 hover:bg-slate-100"
+                              title="تغییر جهت متن RTL / LTR"
+                            >
+                              {(editing.dir ?? (isEnMain ? 'ltr' : 'rtl')).toUpperCase()}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => moveBlock(ch.id, blocks, bIdx, -1)}
+                          disabled={bIdx === 0}
+                          className="rounded bg-white p-1 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                          title="انتقال به بالا"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveBlock(ch.id, blocks, bIdx, 1)}
+                          disabled={bIdx === blocks.length - 1}
+                          className="rounded bg-white p-1 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                          title="انتقال به پایین"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => insertParagraphBelow(ch.id, blocks, bIdx)}
+                          className="inline-flex items-center gap-0.5 rounded bg-white px-2 py-1 font-semibold text-emerald-700 hover:bg-emerald-50"
+                          title="افزودن بند جدید زیر این بخش"
+                        >
+                          <Plus className="h-3 w-3" /> بند
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteBlock(ch.id, blocks, bIdx)}
+                          className="rounded bg-white p-1 text-rose-600 hover:bg-rose-50"
+                          title="حذف این بخش"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <textarea
+                      rows={Math.min(8, Math.max(2, Math.ceil(editing.text.length / 80)))}
+                      autoFocus
+                      dir={editing.dir ?? (isEnMain ? 'ltr' : 'rtl')}
+                      value={editing.text}
+                      onChange={(e) => setEditing({ ...editing, text: e.target.value })}
+                      className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm leading-7 focus:border-sky-500 focus:outline-none"
+                    />
+                    <div className="flex justify-end gap-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setEditing(null)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-700"
+                      >
+                        <X className="h-3.5 w-3.5" /> لغو
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          commitBlockEdit(ch.id, blocks, bIdx, editing.text, editing.align, editing.dir)
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3.5 py-1 font-bold text-white hover:bg-slate-800"
+                      >
+                        <Check className="h-3.5 w-3.5" /> ذخیره تغییرات
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+
               if (block.type === 'heading2') {
                 return (
-                  <h3 key={bIdx} className="pt-2 text-lg font-bold text-slate-900">
+                  <h3
+                    key={bIdx}
+                    onClick={() =>
+                      editable &&
+                      onUpdateChapterBody &&
+                      setEditing({ kind: 'block', chapterId: ch.id, blockIndex: bIdx, text: block.text })
+                    }
+                    className={`pt-2 text-lg font-bold text-slate-900 ${editable ? 'cursor-text rounded-lg px-1.5 -mx-1.5 hover:bg-sky-50/60 hover:ring-1 hover:ring-sky-300' : ''}`}
+                  >
                     {block.text}
                   </h3>
                 );
               }
               if (block.type === 'heading3') {
                 return (
-                  <h4 key={bIdx} className="pt-1 text-base font-bold text-slate-800">
+                  <h4
+                    key={bIdx}
+                    onClick={() =>
+                      editable &&
+                      onUpdateChapterBody &&
+                      setEditing({ kind: 'block', chapterId: ch.id, blockIndex: bIdx, text: block.text })
+                    }
+                    className={`pt-1 text-base font-bold text-slate-800 ${editable ? 'cursor-text rounded-lg px-1.5 -mx-1.5 hover:bg-sky-50/60 hover:ring-1 hover:ring-sky-300' : ''}`}
+                  >
                     {block.text}
                   </h4>
                 );
               }
               if (block.type === 'paragraph') {
+                const paraDir = block.dir ?? (isEnMain ? 'ltr' : 'rtl');
+                const alignClass =
+                  block.align === 'center'
+                    ? 'text-center'
+                    : block.align === 'left'
+                      ? 'text-left'
+                      : block.align === 'right'
+                        ? 'text-right'
+                        : 'text-justify';
                 return (
                   <p
                     key={bIdx}
-                    className="text-sm leading-8 text-justify text-slate-800"
+                    dir={paraDir}
+                    onClick={() =>
+                      editable &&
+                      onUpdateChapterBody &&
+                      setEditing({
+                        kind: 'block',
+                        chapterId: ch.id,
+                        blockIndex: bIdx,
+                        text: block.text,
+                        align: block.align,
+                        dir: block.dir,
+                      })
+                    }
+                    className={`text-sm leading-8 text-slate-800 ${alignClass} ${editable ? 'cursor-text rounded-lg px-2 py-0.5 -mx-2 hover:bg-sky-50/60 hover:ring-1 hover:ring-sky-300' : ''}`}
                     dangerouslySetInnerHTML={{ __html: renderInlineText(block.text, chapterFootnotes, crossRefs) }}
                   />
                 );
@@ -291,7 +585,12 @@ export function ThesisDocumentView({ form, fontLoaded }: ThesisDocumentViewProps
                 return (
                   <div
                     key={bIdx}
-                    className="my-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-1"
+                    onClick={() =>
+                      editable &&
+                      onUpdateChapterBody &&
+                      setEditing({ kind: 'block', chapterId: ch.id, blockIndex: bIdx, text: block.body })
+                    }
+                    className={`my-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-1 ${editable ? 'cursor-text hover:ring-1 hover:ring-sky-400' : ''}`}
                   >
                     <p className="text-xs font-extrabold text-indigo-900">
                       {calloutHeading(block.kind, isEnMain)}

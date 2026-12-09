@@ -29,19 +29,42 @@
 }
 
 @media print {
-  body {
+  html,
+  body,
+  #root {
     background: #ffffff !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+  .print-flex-root,
+  .print-main,
+  .print-grid-parent {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
   }
   .no-print {
     display: none !important;
   }
   .print-document-root {
+    display: block !important;
     border: none !important;
     box-shadow: none !important;
     padding: 0 !important;
     margin: 0 !important;
     max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
     width: 100% !important;
+    position: static !important;
   }
   .print-page-break {
     page-break-after: always;

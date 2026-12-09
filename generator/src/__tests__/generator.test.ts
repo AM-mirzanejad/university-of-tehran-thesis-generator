@@ -18,6 +18,7 @@ import {
   parseInlineTokens,
   persianTypographyFix,
   renderChapterDraftToLatex,
+  serializeChapterBlocks,
   validateThesisInput,
   type AssetBundle,
 } from '../index.js';
@@ -497,5 +498,52 @@ describe('Online Studio chapter parser & Word (.docx) builder', () => {
     expect(docXml).toContain('الگوریتم آموزش');
     expect(docXml).toContain('ماده ۱۰ قانون مدنی');
     expect(docXml).toContain('مقایسه دو تصویر');
+  });
+
+  it('supports aligned and LTR paragraph blocks across parser, serializer, LaTeX, and Word', async () => {
+    const assets = createMockAssets();
+    const md = [
+      '## بخش ترازبندی',
+      '',
+      ':::align center',
+      'متن وسط‌چین نمونه',
+      ':::',
+      '',
+      ':::ltr',
+      'This English paragraph is left-to-right inside a Persian thesis.',
+      ':::',
+      '',
+      ':::align left rtl',
+      'متن چپ‌چین فارسی',
+      ':::',
+    ].join('\n');
+
+    const blocks = parseChapterBody(md);
+    expect(blocks).toHaveLength(4);
+    expect(blocks[1]).toEqual({ type: 'paragraph', text: 'متن وسط‌چین نمونه', align: 'center' });
+    expect(blocks[2]).toEqual({
+      type: 'paragraph',
+      text: 'This English paragraph is left-to-right inside a Persian thesis.',
+      align: 'left',
+      dir: 'ltr',
+    });
+    expect(blocks[3]).toEqual({ type: 'paragraph', text: 'متن چپ‌چین فارسی', align: 'left', dir: 'rtl' });
+
+    const roundTripped = serializeChapterBlocks(blocks);
+    expect(parseChapterBody(roundTripped)).toEqual(blocks);
+
+    const input = {
+      ...createDefaultFormInput('msc', 'ece'),
+      chapterDrafts: [{ id: 'ch1', titleFa: 'فصل اول', titleEn: 'Chapter 1', body: md }],
+    };
+    const files = buildThesisProject(input, assets);
+    expect(files['tex/ch1.tex']).toContain('\\begin{center}\nمتن وسط‌چین نمونه\n\\end{center}');
+    expect(files['tex/ch1.tex']).toContain('\\begin{flushleft}\n\\begin{latin}\nThis English paragraph is left-to-right inside a Persian thesis.\n\\end{latin}\n\\end{flushleft}');
+
+    const docxBytes = await createThesisDocxBytes(input, assets);
+    const docxZip = await JSZip.loadAsync(docxBytes);
+    const docXml = await docxZip.file('word/document.xml')?.async('string');
+    expect(docXml).toContain('متن وسط‌چین نمونه');
+    expect(docXml).toContain('This English paragraph is left-to-right inside a Persian thesis.');
   });
 });

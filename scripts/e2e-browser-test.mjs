@@ -552,12 +552,57 @@ try {
     await new Promise((r) => setTimeout(r, 200));
   }
   assert.ok(pdfSectionsReady, 'PdfImportModal should extract and detect sections from msc-sample.pdf');
+  const pdfPreviewCheck = await cdp.eval(`(() => {
+    const pre = document.querySelector('pre');
+    const txt = pre ? pre.innerText : '';
+    const lines = txt.split('\\n').filter(l => l.trim().length > 0);
+    const avgLen = lines.length ? lines.reduce((s, l) => s + l.length, 0) / lines.length : 0;
+    return { lineCount: lines.length, avgLen };
+  })()`);
+  assert.ok(pdfPreviewCheck.lineCount > 0, 'PDF preview should have extracted text');
   await cdp.eval(`(() => {
     const closeBtn = document.querySelector('button[aria-label="بستن"]');
     if (closeBtn) closeBtn.click();
   })()`);
   await new Promise((r) => setTimeout(r, 200));
   console.log('PDF Importer (pdfjs-dist + section splitter on msc-sample.pdf) verified.');
+
+  // Test Direct Inline Editing inside Live Preview
+  await cdp.eval(`(() => {
+    const p = document.querySelector('.print-document-root section p.cursor-text');
+    if (!p) throw new Error('Missing editable paragraph in Live Preview');
+    p.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  await cdp.eval(`(() => {
+    const centerBtn = document.querySelector('.print-document-root button[title="وسط"]');
+    if (!centerBtn) throw new Error('Missing center align button in Live Preview inline editor');
+    centerBtn.click();
+    const ta = document.querySelector('.print-document-root textarea');
+    if (!ta) throw new Error('Missing inline textarea in Live Preview');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+    setter.call(ta, ta.value + ' [ویرایش مستقیم پیش‌نمایش]');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    const saveBtn = [...document.querySelectorAll('.print-document-root button')].find(b => b.innerText.includes('ذخیره تغییرات'));
+    if (!saveBtn) throw new Error('Missing Save button in Live Preview inline editor');
+    saveBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const previewEdited = await cdp.eval(`document.querySelector('.print-document-root').innerText.includes('[ویرایش مستقیم پیش‌نمایش]')`);
+  assert.ok(previewEdited, 'Direct inline edit in Live Preview should sync back to chapter');
+  console.log('Direct Inline Editing in Live Preview verified.');
+
+  // Verify Immediate PDF Print Output via Chrome CDP Page.printToPDF (tests @media print layout & pagination)
+  const printPdfRes = await cdp.send('Page.printToPDF', {
+    printBackground: true,
+    preferCSSPageSize: true,
+  });
+  const printPdfBytes = Buffer.from(printPdfRes.data, 'base64');
+  assert.ok(printPdfBytes.subarray(0, 4).toString() === '%PDF', 'Immediate PDF output must be valid %PDF');
+  assert.ok(printPdfBytes.length > 50_000, `Expected multi-page PDF > 50KB, got ${printPdfBytes.length} bytes`);
+  const pageCountMatches = printPdfBytes.toString('latin1').match(/\/Type\s*\/Page\b/g) || [];
+  assert.ok(pageCountMatches.length >= 5, `Expected >= 5 pages in Immediate PDF, got ${pageCountMatches.length}`);
+  console.log(`Immediate PDF (printToPDF) verified: ${pageCountMatches.length} pages, ${printPdfBytes.length} bytes.`);
 
   // Toggle Outline & Quality Checklist
   await cdp.eval(`(() => {
@@ -596,7 +641,7 @@ try {
       hasFootnotes: text.includes('پانویس‌ها') && text.includes('پانویس آزمایشی استودیو'),
       hasTheorem: text.includes('قضیه همگرایی سیستم آزمایشی برقرار است'),
       hasPoem: text.includes('توانا بود هر که دانا بود'),
-      hasTemplate: text.includes('بیان مسئله و انگیزهٔ پژوهش'),
+      hasTemplate: text.includes('تشریح و بیان مسئله'),
       hasQaChecklist: text.includes('چک‌لیست کیفیت پیش از تحویل'),
       hasWordCount: text.includes('واژه •'),
       hasChapter6: text.includes('فصل 6'),

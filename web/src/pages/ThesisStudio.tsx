@@ -1,4 +1,8 @@
 import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
   ArrowDown,
   ArrowRight,
   ArrowUp,
@@ -499,7 +503,24 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
 
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={() => {
+              if (mobileView === 'edit') setMobileView('preview');
+              const prevTitle = document.title;
+              if (form.titleFa.trim()) {
+                document.title = form.titleFa.trim();
+              }
+              requestAnimationFrame(() => {
+                setTimeout(() => {
+                  try {
+                    window.print();
+                  } finally {
+                    setTimeout(() => {
+                      document.title = prevTitle;
+                    }, 500);
+                  }
+                }, 60);
+              });
+            }}
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700"
           >
             <Printer className="h-4 w-4" />
@@ -753,7 +774,7 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
         </button>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-12">
+      <div className="print-grid-parent grid gap-5 lg:grid-cols-12">
         {/* Editor Column */}
         {!fullPreview && (
           <div className={`no-print lg:col-span-6 space-y-3 ${mobileView === 'preview' ? 'hidden lg:block' : ''}`}>
@@ -966,6 +987,47 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
                 >
                   <ListOrdered className="h-3.5 w-3.5" />
                 </button>
+                <span className="mx-0.5 h-5 w-px bg-slate-200" />
+                <button
+                  type="button"
+                  onClick={() => wrapSelectionWith(':::align right\n', '\n:::', 'متن راست‌چین')}
+                  className="rounded-lg bg-slate-100 p-1.5 text-slate-800 hover:bg-slate-200"
+                  title="راست‌چین"
+                >
+                  <AlignRight className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => wrapSelectionWith(':::align center\n', '\n:::', 'متن وسط‌چین')}
+                  className="rounded-lg bg-slate-100 p-1.5 text-slate-800 hover:bg-slate-200"
+                  title="وسط‌چین"
+                >
+                  <AlignCenter className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => wrapSelectionWith(':::align left\n', '\n:::', 'متن چپ‌چین')}
+                  className="rounded-lg bg-slate-100 p-1.5 text-slate-800 hover:bg-slate-200"
+                  title="چپ‌چین"
+                >
+                  <AlignLeft className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => wrapSelectionWith(':::align justify\n', '\n:::', 'متن هم‌تراز')}
+                  className="rounded-lg bg-slate-100 p-1.5 text-slate-800 hover:bg-slate-200"
+                  title="تراز دوطرفه (Justify)"
+                >
+                  <AlignJustify className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => wrapSelectionWith(':::ltr\n', '\n:::', 'English LTR paragraph')}
+                  className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-mono font-bold text-slate-800 hover:bg-slate-200"
+                  title="بلوک چپ‌به‌راست (انگلیسی / کد)"
+                >
+                  LTR
+                </button>
 
                 <span className="mx-0.5 h-5 w-px bg-slate-200" />
 
@@ -1158,7 +1220,13 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
         <div
           className={`${fullPreview ? 'lg:col-span-12' : 'lg:col-span-6'} ${mobileView === 'edit' && !fullPreview ? 'hidden lg:block' : ''} lg:max-h-[82vh] lg:overflow-y-auto print-document-root`}
         >
-          <ThesisDocumentView form={form} fontLoaded={fontsLoaded} />
+          <ThesisDocumentView
+            form={form}
+            fontLoaded={fontsLoaded}
+            editable={true}
+            onUpdateChapterBody={(chId, nextBody) => updateChapter(chId, { body: nextBody })}
+            onUpdateFormField={onChange}
+          />
         </div>
       </div>
 
