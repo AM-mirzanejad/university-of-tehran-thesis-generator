@@ -476,13 +476,88 @@ try {
     const ta = [...document.querySelectorAll('textarea')].find(t => t.readOnly);
     return ta ? ta.value : '';
   })()`);
-  assert.ok(aiPackText.includes('قواعد نشانه‌گذاری سامانه تهران تز'), 'Standard AI Prompt Pack should render full formatting spec');
+  assert.ok(
+    aiPackText.includes('قواعد قطعی نشانه‌گذاری') &&
+      aiPackText.includes('کارهایی که هرگز نباید انجام دهید') &&
+      aiPackText.includes('نمونهٔ کامل یک خروجی استاندارد'),
+    'Standard AI Prompt Pack should render comprehensive formatting spec and examples',
+  );
   await cdp.eval(`(() => {
     const closeBtn = document.querySelector('button[aria-label="بستن"]');
     if (!closeBtn) throw new Error('Missing AI modal close button');
     closeBtn.click();
   })()`);
   await new Promise((r) => setTimeout(r, 200));
+
+  // Open PdfImportModal via فایل dropdown & test extracting sections from samples/msc-sample.pdf
+  await cdp.eval(`(() => {
+    const fileBtn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'فایل');
+    if (!fileBtn) throw new Error('Missing فایل menu button');
+    fileBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  await cdp.eval(`(() => {
+    const pdfBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('استخراج بخش از PDF'));
+    if (!pdfBtn) throw new Error('Missing استخراج بخش از PDF menu item');
+    pdfBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 400));
+
+  const docNode = await cdp.send('DOM.getDocument', { depth: 1 });
+  const inputRes = await cdp.send('DOM.querySelector', {
+    nodeId: docNode.root.nodeId,
+    selector: 'input[type="file"][accept*="pdf"]',
+  });
+  assert.ok(inputRes.nodeId > 0, 'PdfImportModal file input should exist');
+  await cdp.send('DOM.setFileInputFiles', {
+    nodeId: inputRes.nodeId,
+    files: [path.resolve('samples/msc-sample.pdf')],
+  });
+
+  let pdfPagesReady = false;
+  for (let i = 0; i < 30; i++) {
+    const t = await cdp.eval('document.body.innerText');
+    if (t.includes('47 صفحه')) {
+      pdfPagesReady = true;
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.ok(pdfPagesReady, 'PdfImportModal should read 47 pages from msc-sample.pdf');
+
+  // Set page range to 1..15 for fast E2E extraction & click extract
+  await cdp.eval(`(() => {
+    const nums = [...document.querySelectorAll('input[type="number"]')];
+    if (nums[1]) {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(nums[1], '15');
+      nums[1].dispatchEvent(new Event('input', { bubbles: true }));
+      nums[1].dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  })()`);
+  await new Promise((r) => setTimeout(r, 100));
+  await cdp.eval(`(() => {
+    const extractBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('پردازش و تفکیک بخش‌های PDF'));
+    if (!extractBtn) throw new Error('Missing PDF extract button');
+    extractBtn.click();
+  })()`);
+
+  let pdfSectionsReady = false;
+  for (let i = 0; i < 50; i++) {
+    const t = await cdp.eval('document.body.innerText');
+    if (t.includes('بخش شناسایی شد')) {
+      pdfSectionsReady = true;
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.ok(pdfSectionsReady, 'PdfImportModal should extract and detect sections from msc-sample.pdf');
+  await cdp.eval(`(() => {
+    const closeBtn = document.querySelector('button[aria-label="بستن"]');
+    if (closeBtn) closeBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  console.log('PDF Importer (pdfjs-dist + section splitter on msc-sample.pdf) verified.');
 
   // Toggle Outline & Quality Checklist
   await cdp.eval(`(() => {

@@ -36,7 +36,7 @@ import {
   Undo2,
   Wand2,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildThesisProject,
   countChapterWords,
@@ -66,6 +66,10 @@ import {
 import { ThesisDocumentView } from '../components/ThesisDocumentView';
 import { loadBrowserAssets } from '../utils/assetLoader';
 import { importDocxFileToStudio } from '../utils/docxImporter';
+
+const PdfImportModal = lazy(() =>
+  import('../components/PdfImportModal').then((m) => ({ default: m.PdfImportModal })),
+);
 
 interface ThesisStudioProps {
   form: ThesisFormInput;
@@ -101,6 +105,7 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [academicOpen, setAcademicOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [pdfImportOpen, setPdfImportOpen] = useState(false);
 
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
@@ -522,6 +527,17 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
             </button>
             {fileMenuOpen && (
               <div className="absolute left-0 top-full z-30 mt-1.5 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFileMenuOpen(false);
+                    setPdfImportOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <FileText className="h-3.5 w-3.5 text-rose-600" />
+                  <span>استخراج بخش از PDF</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -1231,6 +1247,23 @@ export function ThesisStudio({ form, onChange, onBackToWizard }: ThesisStudioPro
         mediaAssets={form.mediaAssets ?? []}
         onInsertBlock={(snippet) => insertAtCursor(snippet, 'block')}
       />
+      {pdfImportOpen && (
+        <Suspense fallback={null}>
+          <PdfImportModal
+            open={pdfImportOpen}
+            onClose={() => setPdfImportOpen(false)}
+            onInsertIntoCurrent={(txt) => insertAtCursor(txt, 'block')}
+            onCreateChapters={(newChs) => {
+              onChange('chapterDrafts', [...chapters, ...newChs]);
+              if (newChs[0]) {
+                setEditMode('chapters');
+                setActiveChapterId(newChs[0].id);
+              }
+              setStatusNotice(`${newChs.length} فصل جدید از فایل PDF با موفقیت به پایان‌نامه اضافه شد.`);
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
