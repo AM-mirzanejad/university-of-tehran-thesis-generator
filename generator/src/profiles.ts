@@ -181,6 +181,7 @@ export function createDefaultFormInput(degree: DegreeId = 'msc', facultyId = 'en
     includeAppendices: true,
     includePublicationsPage: degreeProfile.features.hasPublicationsPage,
     persianMathDigits: true,
+    ethicsCodeFa: '',
     customReferences: [],
   };
 }

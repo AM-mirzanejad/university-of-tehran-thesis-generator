@@ -19,6 +19,16 @@ The static React web application guides the student through a 7-step Persian RTL
 
 ---
 
+## Highlights
+
+- **Zero LaTeX Knowledge Needed:** 7-step Persian RTL (and optional English LTR) wizard generating ready-to-compile ZIP packages in the browser.
+- **All 29 University of Tehran Colleges, Faculties & Campuses:** Smart defaults for degree titles (`B.Sc./M.Sc.`, `B.A./M.A.`, `LL.B./LL.M.`, `M.Arch.`, `Ph.D.`), citation styles, and discipline-specific chapter presets.
+- **Built-in Student Helper Tools (Client-Side):**
+  - **First 15 Pages PDF Splitter** (`pdf-lib`) for University of Tehran Central Library graduation clearance.
+  - **Excel/Word to LaTeX Table Converter** for instant RTL tables.
+  - **DOI to BibTeX Converter** (CrossRef API) & **Glossary Term Builder**.
+  - **Live Font Profile Preview** (`IRLotusICEE` vs `XB Niloofar`) & **300-word Abstract Counter**.
+
 ## Supported Academic Degrees
 
 | Degree | Persian Label | Sample Chapters | Verification Status |

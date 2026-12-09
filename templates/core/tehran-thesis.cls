@@ -66,6 +66,7 @@
 \def\honorific#1{\gdef\@honorific{#1}}
 \def\projectLabel#1{\gdef\@projectLabel{#1}}
 \def\studentID#1{\gdef\@studentID{#1}}
+\def\ethicscode#1{\gdef\@ethicscode{#1}}
 \def\subject#1{\gdef\@subject{#1}}
 \def\field#1{\gdef\@field{#1}}
 \def\name#1{\gdef\@name{#1}}
@@ -469,6 +470,7 @@
 \ گواهی و تعهد می‌دهم که مطالب مندرج در این \@projectLabel{}ٔ \@degree{}، حاصل کار پژوهشی اینجانب است و به دستاوردهای پژوهشی دیگران که در این پژوهش از آنها استفاده شده، مطابق مقررات و اصول مرتبط با درج منابع و مآخذ، ارجاع داده‌ام. این \@projectLabel{}ٔ \@degree{} قبلاً برای دریافت هیچ مدرک تحصیلی دیگری ارائه نشده است. ضمن پایبندی به رعایت مقررات و اصول اخلاق در پژوهش، می‌پذیرم که در هر زمانی، خلاف این گواهی اثبات شود، \@university{} حق دارد مدرک تحصیلی صادرشده را از درجه اعتبار ساقط نماید.
 
 \par\vskip 0.8cm
+\ifnonempty{\@ethicscode}{شناسهٔ کد اخلاق در پژوهش: \@ethicscode\par\vskip 0.4cm}{}
 \if@bscthesis\else
 کلیه حقوق مادی و معنوی این اثر متعلق به \@university{} است.
 \fi

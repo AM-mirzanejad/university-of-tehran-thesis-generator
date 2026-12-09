@@ -182,7 +182,9 @@ try {
   await new Promise((r) => setTimeout(r, 300));
   console.log('Step 3 Info & validation verified.');
 
-  // Step 4: Config + toggle Advanced + test beginner reference builder
+  // Step 4: Config + verify live font preview + toggle Advanced + test beginner reference builder
+  const body4Init = await cdp.eval('document.body.innerText');
+  assert.ok(body4Init.includes('پیش‌نمایش زندهٔ قلم'), 'Live font preview visible on Step 4');
   await cdp.eval(`(() => {
     const advBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('تنظیمات پیشرفته'));
     advBtn.click();
@@ -190,6 +192,8 @@ try {
   await new Promise((r) => setTimeout(r, 200));
   const body4 = await cdp.eval('document.body.innerText');
   assert.ok(body4.includes('داور مدعو'), 'Advanced settings expanded');
+  assert.ok(body4.includes('کد اخلاق در پژوهش'), 'Research ethics code field visible');
+  assert.ok(body4.includes('واژه'), 'Abstract word counter visible');
   await cdp.eval(`(() => {
     const setVal = (placeholder, value) => {
       const el = document.querySelector(\`input[placeholder="\${placeholder}"]\`);
@@ -294,6 +298,29 @@ try {
   const overflowWelcome = await cdp.eval('document.documentElement.scrollWidth > document.documentElement.clientWidth');
   assert.equal(overflowWelcome, false, 'Mobile welcome should have zero horizontal overflow');
   await cdp.screenshot('07-welcome-mobile.png');
+
+  // Test Student Tools Modal (15-page splitter & Excel-to-LaTeX table)
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 1280,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await cdp.eval(`(() => {
+    const toolsBtn = [...document.querySelectorAll('header button')].find(b => b.innerText.includes('ابزارهای کمکی'));
+    toolsBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 400));
+  const modalText = await cdp.eval('document.body.innerText');
+  assert.ok(modalText.includes('برش ۱۵ صفحه اول PDF'), 'StudentToolsModal opened with 15-page splitter tab');
+  await cdp.eval(`(() => {
+    const tableTab = [...document.querySelectorAll('[role="dialog"] button')].find(b => b.innerText.includes('تبدیل اکسل به جدول'));
+    tableTab.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const tableText = await cdp.eval('document.body.innerText');
+  assert.ok(tableText.includes('\\begin{tabular}'), 'Excel-to-LaTeX table generator rendered output');
+  await cdp.screenshot('08-student-tools-modal.png');
 
   assert.equal(cdp.consoleErrors.length, 0, `Unexpected console errors: ${cdp.consoleErrors.join('; ')}`);
   assert.equal(cdp.pageErrors.length, 0, `Unexpected page errors: ${cdp.pageErrors.join('; ')}`);

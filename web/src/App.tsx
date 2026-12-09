@@ -1,7 +1,11 @@
-import { Globe, GraduationCap } from 'lucide-react';
-import { useState } from 'react';
+import { Globe, GraduationCap, Wrench } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
 import { UNIVERSITY_CONFIG } from '@generator/index';
 import { StepIndicator } from './components/StepIndicator';
+
+const StudentToolsModal = lazy(() =>
+  import('./components/StudentToolsModal').then((m) => ({ default: m.StudentToolsModal })),
+);
 import { useThesisWizard } from './hooks/useThesisWizard';
 import { ConfigStep } from './pages/ConfigStep';
 import { DegreeStep } from './pages/DegreeStep';
@@ -29,6 +33,13 @@ export function App() {
   const [maxVisitedStep, setMaxVisitedStep] = useState<number>(1);
   const [lastZipBlob, setLastZipBlob] = useState<Blob | null>(null);
   const [lastZipName, setLastZipName] = useState<string>('tehran-thesis-project.zip');
+  const [toolsOpen, setToolsOpen] = useState<boolean>(false);
+  const [toolsTab, setToolsTab] = useState<'pdf15' | 'table' | 'doi' | 'glossary'>('pdf15');
+
+  const openTools = (tab: 'pdf15' | 'table' | 'doi' | 'glossary' = 'pdf15') => {
+    setToolsTab(tab);
+    setToolsOpen(true);
+  };
 
   const goToStep = (next: number) => {
     setStep(next);
@@ -60,6 +71,16 @@ export function App() {
           </button>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openTools('pdf15')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-900 hover:bg-sky-100"
+              title="برش ۱۵ صفحه اول PDF، ساخت جدول و تبدیل DOI"
+            >
+              <Wrench className="h-3.5 w-3.5 text-sky-700" />
+              <span>{uiLang === 'fa' ? 'ابزارهای کمکی' : 'Tools'}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setUiLang((l) => (l === 'fa' ? 'en' : 'fa'))}
@@ -151,6 +172,7 @@ export function App() {
             uiLang={uiLang}
             zipBlob={lastZipBlob}
             zipFileName={lastZipName}
+            onOpenTools={openTools}
             onExportJson={exportJsonConfig}
             onReset={() => {
               resetForm();
@@ -179,6 +201,12 @@ export function App() {
           </p>
         </div>
       </footer>
+
+      {toolsOpen && (
+        <Suspense fallback={null}>
+          <StudentToolsModal open={toolsOpen} initialTab={toolsTab} onClose={() => setToolsOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

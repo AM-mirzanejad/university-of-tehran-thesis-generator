@@ -205,6 +205,7 @@ export interface ThesisFormInput {
   includeAppendices: boolean;
   includePublicationsPage: boolean;
   persianMathDigits: boolean;
+  ethicsCodeFa?: string;
   customReferences: CustomReferenceItem[];
 }
 

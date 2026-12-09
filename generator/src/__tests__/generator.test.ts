@@ -184,6 +184,7 @@ describe('Degree profiles & project generation', () => {
 
     const refInput = {
       ...createDefaultFormInput('msc', 'literature'),
+      ethicsCodeFa: 'IR.UT.LIT.REC.1404.012',
       customReferences: [
         {
           id: '1',
@@ -198,6 +199,7 @@ describe('Degree profiles & project generation', () => {
     };
     const refFiles = buildThesisProject(refInput, assets);
     expect(refFiles['tex/chapter1.tex']).toContain('کلیات و طرح پژوهش');
+    expect(refFiles['tex/faTitle.tex']).toContain('\\ethicscode{IR.UT.LIT.REC.1404.012}');
     expect(refFiles['tex/MyReferences.bib']).toContain('@book{shafiei1402,');
     expect(refFiles['tex/MyReferences.bib']).toContain('language = {Persian}');
   });

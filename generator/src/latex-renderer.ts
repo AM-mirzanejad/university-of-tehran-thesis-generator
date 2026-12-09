@@ -399,6 +399,7 @@ export function renderFaTitleTex(input: ThesisFormInput): string {
     `\\name{${escapeLatex(input.firstNameFa)}}`,
     `\\surname{${escapeLatex(input.lastNameFa)}}`,
     `\\studentID{${escapeLatex(input.studentId)}}`,
+    ...(trimOrEmpty(input.ethicsCodeFa) ? [`\\ethicscode{${escapeLatex(input.ethicsCodeFa ?? '')}}`] : []),
     `\\thesisdate{${escapeLatex(input.defenseDateFa)}}`,
     `\\projectLabel{${escapeLatex(projectLabel)}}`,
     `\\degree{${escapeLatex(degree.labelFa)}}`,

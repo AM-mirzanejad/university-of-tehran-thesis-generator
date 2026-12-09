@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpenCheck, CheckSquare, CloudUpload, Download, RotateCcw, Terminal } from 'lucide-react';
+import { ArrowRight, BookOpenCheck, CheckSquare, CloudUpload, Download, RotateCcw, Scissors, Terminal } from 'lucide-react';
 import { getDegreeProfile, type ThesisFormInput } from '@generator/index';
 import type { UiLanguage } from '../hooks/useThesisWizard';
 
@@ -7,6 +7,7 @@ interface GettingStartedStepProps {
   uiLang: UiLanguage;
   zipBlob: Blob | null;
   zipFileName: string;
+  onOpenTools?: (tab: 'pdf15' | 'table' | 'doi' | 'glossary') => void;
   onExportJson: () => void;
   onReset: () => void;
   onBack: () => void;
@@ -17,6 +18,7 @@ export function GettingStartedStep({
   uiLang,
   zipBlob,
   zipFileName,
+  onOpenTools,
   onExportJson,
   onReset,
   onBack,
@@ -104,6 +106,25 @@ export function GettingStartedStep({
             <strong>{getDegreeProfile(form.degree).coverColorRecommendationFa}</strong>
           </li>
         </ul>
+        {onOpenTools && (
+          <div className="pt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenTools('pdf15')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-sky-800"
+            >
+              <Scissors className="h-3.5 w-3.5" />
+              <span>استخراج ۱۵ صفحهٔ اول PDF خروجی Overleaf</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenTools('table')}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-white px-3.5 py-2 text-xs font-bold text-sky-900 hover:bg-sky-50"
+            >
+              <span>تبدیل اکسل به جدول و تبدیل DOI به منبع</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Actions */}

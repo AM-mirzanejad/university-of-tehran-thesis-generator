@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getDegreeProfile, UNIVERSITY_CONFIG, type CustomReferenceItem, type ThesisFormInput } from '@generator/index';
 import type { UiLanguage } from '../hooks/useThesisWizard';
 
@@ -13,6 +13,35 @@ interface ConfigStepProps {
 
 export function ConfigStep({ form, uiLang, onChange, onBack, onNext }: ConfigStepProps) {
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [fontsLoaded, setFontsLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadPreviewFonts() {
+      try {
+        const f1 = new FontFace('ThesisIRLotus', 'url(./assets/font/IRLotusICEE.ttf)');
+        const f2 = new FontFace('ThesisXBNiloofar', 'url(./assets/font/XB%20Niloofar.ttf)');
+        await Promise.all([f1.load(), f2.load()]);
+        document.fonts.add(f1);
+        document.fonts.add(f2);
+        if (active) setFontsLoaded(true);
+      } catch {
+        // Fallback gracefully to system serif if font fetch fails
+      }
+    }
+    loadPreviewFonts();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const countWords = (text: string) => {
+    const t = text.trim();
+    return t ? t.split(/\s+/).length : 0;
+  };
+  const faAbstractCount = countWords(form.abstractFa);
+  const enAbstractCount = countWords(form.abstractEn);
+  const maxAbstractWords = getDegreeProfile(form.degree).features.recommendedAbstractWordsMax;
   const [refDraft, setRefDraft] = useState<{
     type: CustomReferenceItem['type'];
     author: string;
@@ -109,6 +138,23 @@ export function ConfigStep({ form, uiLang, onChange, onBack, onNext }: ConfigSte
           <p className="mt-1 text-[11px] text-slate-500">
             {UNIVERSITY_CONFIG.fontProfiles.find((f) => f.id === form.fontProfile)?.descriptionFa}
           </p>
+          <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+            <span className="block text-[10px] font-semibold text-slate-500">
+              پیش‌نمایش زندهٔ قلم ({form.fontProfile === 'irfonts' ? 'IRLotusICEE' : 'XB Niloofar'}):
+            </span>
+            <p
+              className="mt-1 text-base text-slate-900 leading-7"
+              style={{
+                fontFamily: fontsLoaded
+                  ? form.fontProfile === 'irfonts'
+                    ? '"ThesisIRLotus", serif'
+                    : '"ThesisXBNiloofar", serif'
+                  : 'serif',
+              }}
+            >
+              نمونه متن پایان‌نامه دانشگاه تهران — پژوهش علمی در سال ۱۴۰۵ (University of Tehran, 2026)
+            </p>
+          </div>
         </div>
 
         <div>
@@ -287,11 +333,33 @@ export function ConfigStep({ form, uiLang, onChange, onBack, onNext }: ConfigSte
                   className={inputCls}
                 />
               </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">کد اخلاق در پژوهش (اختیاری)</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={form.ethicsCodeFa ?? ''}
+                  onChange={(e) => onChange('ethicsCodeFa', e.target.value)}
+                  placeholder="IR.UT.PSYEDU.REC.1404.001"
+                  className={inputCls}
+                />
+              </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">چکیده فارسی</label>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <label className="font-semibold text-slate-700">چکیده فارسی</label>
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold ${
+                      faAbstractCount > maxAbstractWords
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-emerald-50 text-emerald-700'
+                    }`}
+                  >
+                    {faAbstractCount} / {maxAbstractWords} واژه
+                  </span>
+                </div>
                 <textarea
                   rows={4}
                   value={form.abstractFa}
@@ -300,7 +368,18 @@ export function ConfigStep({ form, uiLang, onChange, onBack, onNext }: ConfigSte
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Abstract (English)</label>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <label className="font-semibold text-slate-700">Abstract (English)</label>
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold ${
+                      enAbstractCount > maxAbstractWords
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-emerald-50 text-emerald-700'
+                    }`}
+                  >
+                    {enAbstractCount} / {maxAbstractWords} words
+                  </span>
+                </div>
                 <textarea
                   rows={4}
                   dir="ltr"
