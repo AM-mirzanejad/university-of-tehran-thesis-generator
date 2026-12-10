@@ -39,31 +39,36 @@ export function WelcomeStep({ uiLang, onStart, onOpenStudio, onImportJson, onOpe
         <div className="pointer-events-none absolute -bottom-24 -right-20 h-64 w-64 rounded-full bg-amber-400/10 blur-3xl" />
 
         <div className="relative z-10">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-medium text-sky-200 backdrop-blur-md">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              <span>{uiLang === 'fa' ? 'تهران تز — نسخهٔ جامعه کاربری (متن‌باز GPL-3.0)' : 'Tehran Thesis — Community Edition'}</span>
+          <div className="flex flex-col-reverse gap-6 md:flex-row md:items-center md:justify-between">
+            <div className="min-w-0 flex-1">
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-medium text-sky-200 backdrop-blur-md">
+                <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                <span>{uiLang === 'fa' ? 'تهران تز — نسخهٔ جامعه کاربری (متن‌باز GPL-3.0)' : 'Tehran Thesis — Community Edition'}</span>
+              </div>
+
+              <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Tehran Thesis</h1>
+              <p className="mt-2 text-lg font-semibold text-sky-200">
+                {uiLang === 'fa'
+                  ? 'سامانه و استودیوی هوشمند پایان‌نامه دانشگاه تهران'
+                  : 'Automated Thesis Template Platform for University of Tehran'}
+              </p>
+
+              <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-200/95 sm:text-base">
+                {uiLang === 'fa'
+                  ? 'بدون نیاز به دانش لاتک یا تنظیم دستی فونت و جلد؛ پایان‌نامه خود را از صفر بسازید، یا فایل Word و PDF قبلی را بارگذاری کرده و مستقیماً روی صفحات A4 ویرایش و خروجی بگیرید.'
+                  : 'Create a ready-to-compile University of Tehran thesis project in minutes without any prior LaTeX or programming knowledge.'}
+              </p>
             </div>
-            <img
-              src="./brand/logo-circle.png"
-              alt="Amirhosein Mirzanejad — AI Engineer"
-              title="Amirhosein Mirzanejad — AI Engineer"
-              className="h-16 w-16 sm:h-20 sm:w-20 rounded-full bg-white p-1 shadow-lg ring-2 ring-sky-300/45"
-            />
+
+            <div className="flex shrink-0 flex-col items-center self-center md:self-auto">
+              <img
+                src="./brand/logo-circle.png"
+                alt="Amirhosein Mirzanejad — AI Engineer"
+                title="Amirhosein Mirzanejad — AI Engineer"
+                className="h-36 w-36 sm:h-40 sm:w-40 md:h-44 md:w-44 rounded-full bg-white p-1.5 shadow-2xl shadow-sky-950/60 ring-4 ring-sky-300/60"
+              />
+            </div>
           </div>
-
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Tehran Thesis</h1>
-          <p className="mt-2 text-lg font-semibold text-sky-200">
-            {uiLang === 'fa'
-              ? 'سامانه و استودیوی هوشمند پایان‌نامه دانشگاه تهران'
-              : 'Automated Thesis Template Platform for University of Tehran'}
-          </p>
-
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-200/95 sm:text-base">
-            {uiLang === 'fa'
-              ? 'بدون نیاز به دانش لاتک یا تنظیم دستی فونت و جلد؛ پایان‌نامه خود را از صفر بسازید، یا فایل Word و PDF قبلی را بارگذاری کرده و مستقیماً روی صفحات A4 ویرایش و خروجی بگیرید.'
-              : 'Create a ready-to-compile University of Tehran thesis project in minutes without any prior LaTeX or programming knowledge.'}
-          </p>
 
           {/* Primary & Secondary CTAs */}
           <div className="mt-7 flex flex-wrap items-center gap-3">
