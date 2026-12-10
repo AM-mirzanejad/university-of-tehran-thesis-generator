@@ -111,8 +111,9 @@
 
 ---
 
-## 📖 کتابچهٔ راهنمای آموزشی ۰ تا ۱۰۰ (PDF مصور) و نمونه خروجی‌ها
-- 🎓 **[دانلود راهنمای مصور ۰ تا ۱۰۰ ساخت پایان‌نامه ارشد با تهران تز (۸ صفحه PDF)](docs/fa/tehran-thesis-step-by-step-guide.pdf)**
+## 📖 کتابچهٔ راهنمای آموزشی ۰ تا ۱۰۰ (PDF مصور) و نمونه خروجی‌های واقعی
+- 🎓 **[دانلود راهنمای جامع ۰ تا ۱۰۰ ساخت پایان‌نامه ارشد با تهران تز (PDF مصور)](docs/fa/tehran-thesis-step-by-step-guide.pdf)**
+- 🩺 **[نمونه پایان‌نامه کامل ارشد ساخته‌شده در راهنما (خروجی PDF با XeLaTeX)](samples/ecg-msc-sample.pdf)** | **[نسخهٔ Word (.docx) همین پایان‌نامه](samples/ecg-msc-sample.docx)**
 - 📘 [نمونه پروژه کارشناسی (۴۳ صفحه PDF)](samples/bsc-sample.pdf)
 - 📗 [نمونه پایان‌نامه کارشناسی ارشد (۴۷ صفحه PDF)](samples/msc-sample.pdf)
 - 📕 [نمونه رساله دکتری (۵۱ صفحه PDF)](samples/phd-sample.pdf)
