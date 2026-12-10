@@ -50,11 +50,28 @@ export interface GlossaryTermItem {
   en: string;
 }
 
+export interface SymbolAbbreviationItem {
+  id: string;
+  symbol: string;
+  meaning: string;
+}
+
+export interface ReviewCommentItem {
+  id: string;
+  chapterId: string;
+  excerpt: string;
+  comment: string;
+  author: string;
+  resolved?: boolean;
+  createdAt: string;
+}
+
 export interface ThesisChapterDraft {
   id: string;
   titleFa: string;
   titleEn: string;
   body: string;
+  notes?: string;
 }
 
 export interface ThesisMediaAsset {
@@ -231,6 +248,8 @@ export interface ThesisFormInput {
   ethicsCodeFa?: string;
   customReferences: CustomReferenceItem[];
   glossaryTerms?: GlossaryTermItem[];
+  symbolAbbreviations?: SymbolAbbreviationItem[];
+  reviewComments?: ReviewCommentItem[];
   chapterDrafts?: ThesisChapterDraft[];
   appendixDrafts?: ThesisChapterDraft[];
   mediaAssets?: ThesisMediaAsset[];

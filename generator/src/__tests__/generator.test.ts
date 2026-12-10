@@ -549,4 +549,52 @@ describe('Online Studio chapter parser & Word (.docx) builder', () => {
     expect(docXml).toContain('متن وسط‌چین نمونه');
     expect(docXml).toContain('This English paragraph is left-to-right inside a Persian thesis.');
   });
+
+  it('supports citation styles, symbol/abbreviation list, and Irandoc clean Word export', async () => {
+    const assets = createMockAssets();
+    const input = {
+      ...createDefaultFormInput('msc', 'ece'),
+      citationStyle: 'plainnat-fa' as const,
+      customReferences: [
+        {
+          id: 'r1',
+          key: 'Rezaei1402',
+          type: 'article' as const,
+          author: 'علی رضایی',
+          title: 'یادگیری عمیق در شبکه‌های هوشمند',
+          venue: 'فصلنامه علمی مهندسی',
+          year: '1402',
+        },
+      ],
+      symbolAbbreviations: [
+        { id: 's1', symbol: 'MLP', meaning: 'پرسپترون چندلایه (Multi-Layer Perceptron)' },
+      ],
+      chapterDrafts: [
+        {
+          id: 'ch1',
+          titleFa: 'فصل اول',
+          titleEn: 'Chapter 1',
+          body: 'این روش بر اساس پژوهش @cite[Rezaei1402] طراحی شده است.',
+          notes: 'یادداشت موقت فصل که نباید چاپ شود.',
+        },
+      ],
+    };
+
+    const files = buildThesisProject(input, assets);
+    expect(files['tex/acronyms.tex']).toContain('\\newacronym{MLP}{MLP}{پرسپترون چندلایه');
+    expect(files['tex/ch1.tex']).not.toContain('یادداشت موقت فصل');
+
+    const docxBytes = await createThesisDocxBytes(input, assets);
+    const docxZip = await JSZip.loadAsync(docxBytes);
+    const docXml = await docxZip.file('word/document.xml')?.async('string');
+    expect(docXml).toContain('(علی رضایی، 1402)');
+    expect(docXml).toContain('فهرست علائم و اختصارات');
+    expect(docXml).toContain('پرسپترون چندلایه');
+
+    const irandocBytes = await createThesisDocxBytes(input, assets, { irandocClean: true });
+    const irandocZip = await JSZip.loadAsync(irandocBytes);
+    const irandocXml = await irandocZip.file('word/document.xml')?.async('string');
+    expect(irandocXml).toContain('طراحی شده است');
+    expect(irandocXml).not.toContain('فهرست منابع و مآخذ');
+  });
 });

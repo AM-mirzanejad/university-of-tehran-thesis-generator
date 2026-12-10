@@ -20,6 +20,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   extractCrossReferenceTargets,
   extractDocumentOutline,
+  formatInlineCitation,
+  formatReferenceEntry,
   getDegreeProfile,
   getFacultyProfile,
   parseChapterBody,
@@ -31,7 +33,9 @@ import {
   type BlockDir,
   type CalloutKind,
   type ChapterBlock,
+  type CitationStyleId,
   type CrossReferenceTarget,
+  type CustomReferenceItem,
   type ThesisFormInput,
 } from '@generator/index';
 
@@ -86,13 +90,18 @@ function renderInlineText(
   text: string,
   footnotesBucket: string[],
   crossRefs: Record<string, CrossReferenceTarget>,
+  citationStyle?: CitationStyleId,
+  references?: CustomReferenceItem[],
 ): string {
   return parseInlineTokens(text)
     .map((tok) => {
       if (tok.type === 'text') return escapeHtml(tok.value);
       if (tok.type === 'bold') return `<strong>${escapeHtml(tok.value)}</strong>`;
       if (tok.type === 'italic') return `<em>${escapeHtml(tok.value)}</em>`;
-      if (tok.type === 'cite') return `<span class="text-sky-700 font-semibold">[${escapeHtml(tok.key)}]</span>`;
+      if (tok.type === 'cite') {
+        const citeLabel = formatInlineCitation(tok.key, citationStyle, references);
+        return `<span class="text-sky-700 font-semibold">${escapeHtml(citeLabel)}</span>`;
+      }
       if (tok.type === 'gls') return `<span class="underline decoration-dotted">${escapeHtml(tok.key)}</span>`;
       if (tok.type === 'ref') {
         const label = crossRefs[tok.target]?.label ?? tok.target;
@@ -559,6 +568,34 @@ export function ThesisDocumentView({
             </ul>
           </div>
         )}
+
+        {(form.symbolAbbreviations?.length ?? 0) > 0 && (
+          <div className="border-t border-slate-200 pt-4 space-y-2">
+            <h3 className="text-base font-bold">
+              {isEnMain ? 'List of Symbols and Abbreviations' : 'فهرست علائم و اختصارات'}
+            </h3>
+            <table className="w-full border-collapse text-xs">
+              <tbody>
+                <tr className="bg-slate-100 font-bold">
+                  <td className="border border-slate-300 px-3 py-1.5 text-center w-32">
+                    {isEnMain ? 'Symbol' : 'علامت / اختصار'}
+                  </td>
+                  <td className="border border-slate-300 px-3 py-1.5">
+                    {isEnMain ? 'Meaning' : 'توضیح / معادل'}
+                  </td>
+                </tr>
+                {(form.symbolAbbreviations ?? []).map((sym) => (
+                  <tr key={sym.id}>
+                    <td className="border border-slate-300 px-3 py-1.5 text-center font-mono font-bold" dir="ltr">
+                      {sym.symbol}
+                    </td>
+                    <td className="border border-slate-300 px-3 py-1.5">{sym.meaning}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {/* 4. Chapters */}
@@ -879,7 +916,9 @@ export function ThesisDocumentView({
                       })
                     }
                     className={`text-sm leading-8 text-slate-800 ${alignClass} ${editable ? 'cursor-text rounded-lg px-2 py-0.5 -mx-2 hover:bg-sky-50/60 hover:ring-1 hover:ring-sky-300' : ''}`}
-                    dangerouslySetInnerHTML={{ __html: renderInlineText(block.text, chapterFootnotes, crossRefs) }}
+                    dangerouslySetInnerHTML={{
+              __html: renderInlineText(block.text, chapterFootnotes, crossRefs, form.citationStyle, form.customReferences),
+            }}
                   />
                 );
               }
@@ -968,7 +1007,9 @@ export function ThesisDocumentView({
                   <blockquote
                     key={bIdx}
                     className="border-r-4 border-sky-600 bg-slate-50 px-4 py-2 text-sm italic text-slate-700"
-                    dangerouslySetInnerHTML={{ __html: renderInlineText(block.text, chapterFootnotes, crossRefs) }}
+                    dangerouslySetInnerHTML={{
+              __html: renderInlineText(block.text, chapterFootnotes, crossRefs, form.citationStyle, form.customReferences),
+            }}
                   />
                 );
               }
@@ -1135,6 +1176,19 @@ export function ThesisDocumentView({
                 </ol>
               </div>
             )}
+            {(form.reviewComments ?? []).filter((c) => c.chapterId === ch.id && !c.resolved).length > 0 && (
+              <div className="no-print mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-1.5 text-xs">
+                <p className="font-extrabold text-amber-900">یادداشت‌های بازبینی استاد برای این فصل:</p>
+                {(form.reviewComments ?? [])
+                  .filter((c) => c.chapterId === ch.id && !c.resolved)
+                  .map((c) => (
+                    <div key={c.id} className="rounded-lg bg-white/80 px-2.5 py-1.5 border border-amber-200">
+                      <span className="font-bold text-slate-900">{c.author}: </span>
+                      <span className="text-slate-700">{c.comment}</span>
+                    </div>
+                  ))}
+              </div>
+            )}
           </A4ChapterSection>
         );
       })}
@@ -1143,11 +1197,9 @@ export function ThesisDocumentView({
       {(form.customReferences?.length ?? 0) > 0 && (
         <section className="print-page-break rounded-2xl border border-slate-200 bg-white p-8 shadow-xs space-y-3">
           <h2 className="text-lg font-extrabold">{isEnMain ? 'References' : 'فهرست منابع و مآخذ'}</h2>
-          <ol className={`list-decimal space-y-2 text-sm ${isEnMain ? 'pl-6' : 'pr-6'}`}>
-            {form.customReferences.map((ref) => (
-              <li key={ref.id}>
-                {ref.author} ({ref.year}). <strong>{ref.title}</strong>. {ref.venue}.
-              </li>
+          <ol className={`space-y-2 text-sm ${isEnMain ? 'pl-2' : 'pr-2'}`}>
+            {form.customReferences.map((ref, rIdx) => (
+              <li key={ref.id}>{formatReferenceEntry(ref, rIdx, form.citationStyle)}</li>
             ))}
           </ol>
         </section>

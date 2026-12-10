@@ -21,6 +21,8 @@ import {
 import {
   extractCrossReferenceTargets,
   extractDocumentOutline,
+  formatInlineCitation,
+  formatReferenceEntry,
   parseChapterBody,
   parseInlineTokens,
   resolveAppendixDrafts,
@@ -29,7 +31,7 @@ import {
   type CrossReferenceTarget,
 } from './chapter-parser.js';
 import { getDegreeProfile, getFacultyProfile } from './profiles.js';
-import type { AssetBundle, ThesisFormInput, ThesisMediaAsset } from './types.js';
+import type { AssetBundle, CitationStyleId, CustomReferenceItem, ThesisFormInput, ThesisMediaAsset } from './types.js';
 
 function base64ToUint8Array(b64: string): Uint8Array {
   const clean = b64.includes(',') ? b64.split(',')[1] : b64;
@@ -158,6 +160,8 @@ function buildInlineRuns(
     bold?: boolean;
     prefix?: string;
     crossRefs?: Record<string, CrossReferenceTarget>;
+    citationStyle?: CitationStyleId;
+    references?: CustomReferenceItem[];
   },
   registerFootnote: (fnText: string) => number,
 ): Array<TextRun | FootnoteReferenceRun> {
@@ -188,7 +192,8 @@ function buildInlineRuns(
     } else if (tok.type === 'math') {
       runs.push(new TextRun({ text: tok.tex, size: Math.max(20, size - 2), font: 'Cambria Math', rightToLeft: false }));
     } else if (tok.type === 'cite') {
-      runs.push(new TextRun({ text: `[${tok.key}]`, bold: true, size, font, rightToLeft: false }));
+      const label = formatInlineCitation(tok.key, opts.citationStyle, opts.references);
+      runs.push(new TextRun({ text: label, bold: true, size, font, rightToLeft: isRtl }));
     } else if (tok.type === 'gls') {
       runs.push(new TextRun({ text: tok.key, italics: true, size, font, rightToLeft: false }));
     } else if (tok.type === 'ref') {
@@ -213,6 +218,8 @@ function pInline(
     align?: (typeof AlignmentType)[keyof typeof AlignmentType];
     prefix?: string;
     crossRefs?: Record<string, CrossReferenceTarget>;
+    citationStyle?: CitationStyleId;
+    references?: CustomReferenceItem[];
   },
   registerFootnote: (fnText: string) => number,
 ): Paragraph {
@@ -227,7 +234,14 @@ function pInline(
     },
     children: buildInlineRuns(
       text,
-      { rtl: isRtl, size: opts.size, prefix: opts.prefix, crossRefs: opts.crossRefs },
+      {
+        rtl: isRtl,
+        size: opts.size,
+        prefix: opts.prefix,
+        crossRefs: opts.crossRefs,
+        citationStyle: opts.citationStyle,
+        references: opts.references,
+      },
       registerFootnote,
     ),
   });
@@ -236,6 +250,7 @@ function pInline(
 export async function createThesisDocxBytes(
   input: ThesisFormInput,
   assets: Pick<AssetBundle, 'binaryFiles'>,
+  options?: { irandocClean?: boolean },
 ): Promise<Uint8Array> {
   const degree = getDegreeProfile(input.degree);
   const faculty = input.facultyId === 'custom' ? null : getFacultyProfile(input.facultyId);
@@ -398,6 +413,23 @@ export async function createThesisDocxBytes(
       children.push(pRtl(isEnMain ? `Table ${t.number}: ${t.caption}` : `جدول ${t.number}: ${t.caption}`, { size: 22, spacingAfter: 60, rtl: !isEnMain }));
     }
   }
+  if ((input.symbolAbbreviations?.length ?? 0) > 0) {
+    children.push(pRtl(isEnMain ? 'List of Symbols and Abbreviations' : 'فهرست علائم و اختصارات', { bold: true, size: 28, spacingBefore: 240, spacingAfter: 120, rtl: !isEnMain }));
+    const symRows: string[][] = [[isEnMain ? 'Symbol / Acronym' : 'علامت / اختصار', isEnMain ? 'Meaning' : 'توضیح / معادل']];
+    for (const sym of input.symbolAbbreviations ?? []) {
+      symRows.push([sym.symbol, sym.meaning]);
+    }
+    children.push(simpleBorderedTable(symRows, !isEnMain));
+  }
+
+  if (options?.irandocClean) {
+    // Strip frontmatter pages (cover, approval, dedication, toc) for clean Irandoc similarity check
+    children.length = 0;
+    if (input.abstractFa.trim()) {
+      children.push(pRtl(isEnMain ? 'Abstract' : 'چکیده', { bold: true, size: 30, spacingAfter: 120, rtl: !isEnMain }));
+      children.push(pRtl(input.abstractFa, { size: 24, spacingAfter: 200, rtl: !isEnMain }));
+    }
+  }
 
   // 8. Chapters
   chapters.forEach((ch, chIdx) => {
@@ -455,6 +487,8 @@ export async function createThesisDocxBytes(
               rtl: paraRtl,
               ...(block.align ? { align: alignMap[block.align] } : {}),
               crossRefs,
+              citationStyle: input.citationStyle,
+              references: input.customReferences,
             },
             registerFootnote,
           ),
@@ -609,13 +643,13 @@ export async function createThesisDocxBytes(
     }
   });
 
-  // 9. References
-  if ((input.customReferences?.length ?? 0) > 0) {
+  // 9. References (omitted in irandocClean mode so Irandoc does not flag bibliography as similarity)
+  if (!options?.irandocClean && (input.customReferences?.length ?? 0) > 0) {
     children.push(new Paragraph({ children: [new PageBreak()] }));
     children.push(pRtl(isEnMain ? 'References' : 'فهرست منابع و مآخذ', { bold: true, size: 32, spacingAfter: 180, rtl: !isEnMain }));
     input.customReferences.forEach((ref, idx) => {
       children.push(
-        pRtl(`[${idx + 1}] ${ref.author} (${ref.year}). ${ref.title}. ${ref.venue}.`, {
+        pRtl(formatReferenceEntry(ref, idx, input.citationStyle), {
           size: 24,
           spacingAfter: 100,
           rtl: !isEnMain,
@@ -737,8 +771,9 @@ export async function createThesisDocxBytes(
 export async function createThesisDocxBlob(
   input: ThesisFormInput,
   assets: Pick<AssetBundle, 'binaryFiles'>,
+  options?: { irandocClean?: boolean },
 ): Promise<Blob> {
-  const bytes = await createThesisDocxBytes(input, assets);
+  const bytes = await createThesisDocxBytes(input, assets, options);
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
   return new Blob([copy.buffer], {

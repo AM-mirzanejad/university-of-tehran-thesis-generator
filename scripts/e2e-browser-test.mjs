@@ -639,6 +639,89 @@ try {
   assert.ok(tblUpdated, 'Inline table cell edit in Live Preview should save');
   console.log('Inline Table Editing in Live Preview verified.');
 
+  // Verify AcademicHubModal (Irandoc, Symbols & Abbreviations, Defense Slides, Advisor Review Comments) & Research Notes
+  await cdp.eval(`(() => {
+    const hubBtn = [...document.querySelectorAll('button')].find(b => b.innerText.includes('همانندجو، علائم و اسلاید دفاع'));
+    if (!hubBtn) throw new Error('Missing AcademicHubModal button');
+    hubBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const irandocVisible = await cdp.eval(`document.body.innerText.includes('امتیاز آمادگی تحویل')`);
+  assert.ok(irandocVisible, 'Irandoc audit tab should display readiness score');
+
+  // Add Symbol & Abbreviation
+  await cdp.eval(`(() => {
+    const symTab = [...document.querySelectorAll('button')].find(b => b.innerText.includes('علائم و اختصارات'));
+    symTab.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  await cdp.eval(`(() => {
+    const setVal = (ph, val) => {
+      const el = document.querySelector(\`input[placeholder*="\${ph}"]\`);
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(el, val);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    setVal('علامت / اختصار', 'SNR');
+    setVal('توضیح فارسی', 'نسبت سیگنال به نویز');
+    const addBtn = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'افزودن');
+    addBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+
+  // Switch to Defense Slides tab & verify generated slides
+  await cdp.eval(`(() => {
+    const defTab = [...document.querySelectorAll('button')].find(b => b.innerText.includes('اسلاید جلسه دفاع'));
+    defTab.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  const defenseOk = await cdp.eval(`document.body.innerText.includes('اسلاید 1') && document.body.innerText.includes('دانلود ارائه جلسه دفاع')`);
+  assert.ok(defenseOk, 'Defense slides tab should preview generated slides');
+
+  // Switch to Advisor Review tab & add a comment
+  await cdp.eval(`(() => {
+    const revTab = [...document.querySelectorAll('button')].find(b => b.innerText.includes('بازبینی و کامنت استاد'));
+    revTab.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  await cdp.eval(`(() => {
+    const el = document.querySelector('input[placeholder*="متن نظر یا اصلاحیه"]');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    setter.call(el, 'لطفاً دقت مدل را با روش پایه مقایسه کنید.');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    const addRev = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'ثبت نظر');
+    addRev.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+
+  await cdp.eval(`(() => {
+    const closeBtn = document.querySelector('button[aria-label="بستن"]');
+    if (closeBtn) closeBtn.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const hubPreviewSynced = await cdp.eval(`(() => {
+    const txt = document.querySelector('.print-document-root').innerText;
+    return txt.includes('فهرست علائم و اختصارات') && txt.includes('نسبت سیگنال به نویز') && txt.includes('لطفاً دقت مدل را با روش پایه مقایسه کنید');
+  })()`);
+  assert.ok(hubPreviewSynced, 'Symbols list and Advisor review comment must render in Live Preview');
+
+  // Verify Scrivener-style chapter research notes do not leak into Preview
+  await cdp.eval(`(() => {
+    const noteToggle = [...document.querySelectorAll('button')].find(b => b.innerText.includes('یادداشت‌ها و فیش‌های پژوهشی این فصل'));
+    noteToggle.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  await cdp.eval(`(() => {
+    const ta = document.querySelector('textarea[placeholder*="فیش‌ها، نقل‌قول‌های خام"]');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+    setter.call(ta, 'یادداشت محرمانه فصل اول');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  const notesHiddenFromPreview = await cdp.eval(`!document.querySelector('.print-document-root').innerText.includes('یادداشت محرمانه فصل اول')`);
+  assert.ok(notesHiddenFromPreview, 'Chapter research notes must stay private and never render in Preview');
+  console.log('AcademicHubModal (Irandoc, Symbols, Defense Slides, Advisor Review) & Research Notes verified.');
+
   // Verify Immediate PDF button calls window.print() synchronously AND Page.printToPDF produces multi-page PDF
   const printBtnTriggered = await cdp.eval(`(() => {
     let called = false;

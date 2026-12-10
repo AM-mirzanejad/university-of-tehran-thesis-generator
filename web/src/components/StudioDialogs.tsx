@@ -15,11 +15,13 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   CalloutKind,
+  CitationStyleId,
   CrossReferenceTarget,
   CustomReferenceItem,
   GlossaryTermItem,
   ThesisMediaAsset,
 } from '@generator/index';
+import { parseBibOrRisText } from '../utils/bibRisImporter';
 
 interface MathModalProps {
   open: boolean;
@@ -763,7 +765,10 @@ interface CiteGlossaryModalProps {
   onClose: () => void;
   references: CustomReferenceItem[];
   glossaryTerms: GlossaryTermItem[];
+  citationStyle?: CitationStyleId;
+  onChangeCitationStyle?: (style: CitationStyleId) => void;
   onAddReference: (ref: CustomReferenceItem) => void;
+  onImportBatchReferences?: (refs: CustomReferenceItem[]) => void;
   onAddGlossaryTerm: (term: GlossaryTermItem) => void;
   onInsertCite: (key: string) => void;
   onInsertGlossary: (termKey: string) => void;
@@ -780,7 +785,10 @@ export function CiteGlossaryModal({
   onClose,
   references,
   glossaryTerms,
+  citationStyle = 'ieeetr-fa',
+  onChangeCitationStyle,
   onAddReference,
+  onImportBatchReferences,
   onAddGlossaryTerm,
   onInsertCite,
   onInsertGlossary,
@@ -790,9 +798,11 @@ export function CiteGlossaryModal({
   const [title, setTitle] = useState('');
   const [venue, setVenue] = useState('');
   const [year, setYear] = useState('۱۴۰۴');
+  const [bibNotice, setBibNotice] = useState<string | null>(null);
   const [glsKey, setGlsKey] = useState('Optimization');
   const [glsFa, setGlsFa] = useState('بهینه‌سازی');
   const [glsEn, setGlsEn] = useState('Optimization');
+  const bibFileRef = useRef<HTMLInputElement>(null);
 
   if (!open) return null;
 
@@ -848,6 +858,56 @@ export function CiteGlossaryModal({
         <div className="p-5 space-y-4 overflow-y-auto">
           {tab === 'cite' ? (
             <>
+              {onChangeCitationStyle && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 text-xs">
+                  <span className="font-bold text-indigo-950">سبک استناددهی پایان‌نامه:</span>
+                  <select
+                    value={citationStyle}
+                    onChange={(e) => onChangeCitationStyle(e.target.value as CitationStyleId)}
+                    className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 font-semibold text-slate-800"
+                  >
+                    <option value="ieeetr-fa">عددی IEEE / ونکوور ([1])</option>
+                    <option value="plainnat-fa">نویسنده–سال APA (رضایی، ۱۴۰۲)</option>
+                    <option value="chicago-fa">شیکاگو (Chicago)</option>
+                    <option value="plain-fa">استاندارد فارسی (plain-fa)</option>
+                  </select>
+                </div>
+              )}
+
+              {onImportBatchReferences && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 text-xs">
+                  <span className="font-semibold text-emerald-950">
+                    ورود دسته‌ای از Zotero / Mendeley / EndNote (`.bib` یا `.ris`):
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => bibFileRef.current?.click()}
+                    className="rounded-lg bg-emerald-700 px-3 py-1.5 font-bold text-white hover:bg-emerald-800"
+                  >
+                    آپلود فایل .bib / .ris
+                  </button>
+                  <input
+                    ref={bibFileRef}
+                    type="file"
+                    accept=".bib,.ris,.txt"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!f) return;
+                      const parsed = parseBibOrRisText(await f.text());
+                      if (parsed.length > 0) {
+                        onImportBatchReferences(parsed);
+                        setBibNotice(`${parsed.length} منبع با موفقیت از فایل وارد شد.`);
+                      } else {
+                        setBibNotice('هیچ منبع معتبری در این فایل پیدا نشد.');
+                      }
+                    }}
+                  />
+                </div>
+              )}
+              {bibNotice && <p className="text-xs font-bold text-emerald-700">{bibNotice}</p>}
+
               <div className="space-y-2">
                 <p className="text-xs font-bold text-slate-700">منابع ثبت‌شده (برای درج کلیک کنید):</p>
                 <div className="max-h-40 space-y-1.5 overflow-y-auto">

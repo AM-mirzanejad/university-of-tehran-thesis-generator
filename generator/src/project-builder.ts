@@ -2,6 +2,7 @@ import { getChaptersForProfile, getFacultyProfile, UNIVERSITY_CONFIG } from './p
 import {
   extractCrossReferenceTargets,
   renderChapterDraftToLatex,
+  renderCustomAcronymsTex,
   renderCustomGlossaryTex,
 } from './chapter-parser.js';
 import {
@@ -46,13 +47,16 @@ export function buildThesisProject(input: ThesisFormInput, assets: AssetBundle):
     ? `${assets.referencesBibText.trimEnd()}\n\n% --- Added via Tehran Thesis Web Generator ---\n${customBib}\n`
     : assets.referencesBibText;
 
-  if (input.includeGlossaries || input.includeAcronyms) {
+  if (input.includeGlossaries || input.includeAcronyms || (input.symbolAbbreviations?.length ?? 0) > 0) {
     files['tex/glossaries-settings.tex'] = assets.glossariesSettingsText;
     const customGls = renderCustomGlossaryTex(input.glossaryTerms ?? []);
     files['tex/words.tex'] = customGls
       ? `${assets.wordsTexText.trimEnd()}\n\n% --- Added via Tehran Thesis Online Studio ---\n${customGls}\n`
       : assets.wordsTexText;
-    files['tex/acronyms.tex'] = assets.acronymsTexText;
+    const customAcro = renderCustomAcronymsTex(input.symbolAbbreviations ?? []);
+    files['tex/acronyms.tex'] = customAcro
+      ? `${assets.acronymsTexText.trimEnd()}\n\n% --- Added via Tehran Thesis Online Studio ---\n${customAcro}\n`
+      : assets.acronymsTexText;
   }
 
   // Degree- & discipline-aware chapters (use student's online studio drafts if edited)

@@ -56,8 +56,10 @@ import {
   type ThesisFormInput,
   type ThesisMediaAsset,
 } from '@generator/index';
+import { AcademicHubModal } from '../components/AcademicHubModal';
 import { AiAssistantModal } from '../components/AiAssistantModal';
 import { AcademicBlocksModal, TemplateBankModal } from '../components/DisciplineToolsModal';
+import { cleanIrandocHiddenChars } from '../utils/irandocChecker';
 import {
   CalloutModal,
   ChartModal,
@@ -118,6 +120,8 @@ export function ThesisStudio({
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [academicOpen, setAcademicOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [hubOpen, setHubOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [pdfImportOpen, setPdfImportOpen] = useState(false);
   const [docxPromptBanner, setDocxPromptBanner] = useState(false);
 
@@ -679,6 +683,15 @@ export function ThesisStudio({
           >
             <FileUp className="h-3.5 w-3.5" />
             <span>استخراج از PDF</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setHubOpen(true)}
+            title="چک همانندجو ایرانداک، فهرست علائم و اختصارات، ساخت اسلاید دفاع و کامنت استاد"
+            className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-bold text-indigo-900 hover:bg-indigo-100"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-indigo-700" />
+            <span>همانندجو، علائم و اسلاید دفاع</span>
           </button>
         </div>
         <button
@@ -1302,6 +1315,28 @@ export function ThesisStudio({
                 placeholder="متن خود را اینجا بنویسید یا از نوار ابزار بالای کادر استفاده کنید..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/40 p-4 text-sm leading-8 focus:border-slate-900 focus:bg-white focus:outline-none"
               />
+
+              {/* Scrivener-style Research Notes per chapter (never exported to final thesis) */}
+              <div className="border-t border-slate-100 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setNotesOpen((v) => !v)}
+                  className="text-[11px] font-bold text-slate-600 hover:text-indigo-700"
+                  title="فیش‌برداری و یادداشت‌های موقت این فصل (در خروجی نهایی چاپ نمی‌شود)"
+                >
+                  {notesOpen ? '▼ بستن یادداشت‌ها و فیش‌های فصل' : '◀ یادداشت‌ها و فیش‌های پژوهشی این فصل (چاپ نمی‌شود)'}
+                  {currentChapter?.notes?.trim() ? ' • (دارای یادداشت)' : ''}
+                </button>
+                {notesOpen && (
+                  <textarea
+                    rows={3}
+                    value={currentChapter?.notes ?? ''}
+                    onChange={(e) => currentChapter && updateChapter(currentChapter.id, { notes: e.target.value })}
+                    placeholder="فیش‌ها، نقل‌قول‌های خام یا کارهای باقی‌ماندهٔ این فصل را اینجا بنویسید (در Word/PDF/LaTeX چاپ نمی‌شود)..."
+                    className="mt-2 w-full rounded-xl border border-amber-200 bg-amber-50/40 p-3 text-xs leading-6 text-slate-800 focus:border-amber-400 focus:outline-none"
+                  />
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -1345,12 +1380,49 @@ export function ThesisStudio({
         onClose={() => setCiteOpen(false)}
         references={form.customReferences ?? []}
         glossaryTerms={form.glossaryTerms ?? []}
+        citationStyle={form.citationStyle}
+        onChangeCitationStyle={(st) => onChange('citationStyle', st)}
         onAddReference={(ref) => onChange('customReferences', [...(form.customReferences ?? []), ref])}
+        onImportBatchReferences={(refs) => {
+          const existingKeys = new Set((form.customReferences ?? []).map((r) => r.key));
+          const merged = [...(form.customReferences ?? []), ...refs.filter((r) => !existingKeys.has(r.key))];
+          onChange('customReferences', merged);
+        }}
         onAddGlossaryTerm={(term) =>
           onChange('glossaryTerms', [...(form.glossaryTerms ?? []).filter((g) => g.key !== term.key), term])
         }
         onInsertCite={(key) => insertAtCursor(`@cite[${key}]`, 'inline')}
         onInsertGlossary={(term) => insertAtCursor(`@gls[${term}]`, 'inline')}
+      />
+      <AcademicHubModal
+        open={hubOpen}
+        onClose={() => setHubOpen(false)}
+        form={form}
+        chapters={chapters}
+        onUpdateSymbols={(items) => onChange('symbolAbbreviations', items)}
+        onUpdateReviewComments={(comments) => onChange('reviewComments', comments)}
+        onCleanAllChaptersForIrandoc={() => {
+          onChange(
+            'chapterDrafts',
+            chapters.map((ch) => ({ ...ch, body: cleanIrandocHiddenChars(ch.body) })),
+          );
+          if (form.abstractFa) onChange('abstractFa', cleanIrandocHiddenChars(form.abstractFa));
+          setStatusNotice('پاک‌سازی کاراکترهای مخفی و عربی برای سامانه همانندجو انجام شد.');
+        }}
+        onDownloadIrandocDocx={async () => {
+          try {
+            const assets = await loadBrowserAssets(form.fontProfile);
+            const blob = await createThesisDocxBlob(form, assets, { irandocClean: true });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `irandoc-clean-${form.degree}.docx`;
+            a.click();
+            URL.revokeObjectURL(url);
+          } catch (err) {
+            setExportError(err instanceof Error ? err.message : 'خطا در ساخت فایل ورد ایرانداک');
+          }
+        }}
       />
       <CalloutModal
         open={calloutOpen}

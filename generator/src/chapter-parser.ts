@@ -1,10 +1,13 @@
 import { escapeLatex } from './latex-escape.js';
 import { getChaptersForProfile, getFacultyProfile } from './profiles.js';
 import type {
+  CitationStyleId,
+  CustomReferenceItem,
   DegreeId,
   DegreeTrack,
   DocumentLanguage,
   GlossaryTermItem,
+  SymbolAbbreviationItem,
   ThesisChapterDraft,
   ThesisFormInput,
   ThesisMediaAsset,
@@ -801,6 +804,50 @@ export function resolveAppendixDrafts(input: ThesisFormInput): ThesisChapterDraf
     return input.appendixDrafts;
   }
   return createDefaultAppendixDrafts(input.mainLanguage);
+}
+
+export function formatInlineCitation(
+  key: string,
+  style: CitationStyleId = 'ieeetr-fa',
+  references: CustomReferenceItem[] = [],
+): string {
+  const idx = references.findIndex((r) => r.key === key);
+  const ref = idx >= 0 ? references[idx] : undefined;
+  if ((style === 'plainnat-fa' || style === 'asa-fa' || style === 'chicago-fa') && ref) {
+    const shortAuthor = ref.author.split(/[،,;&]/)[0]?.trim() || ref.author;
+    return `(${shortAuthor}، ${ref.year})`;
+  }
+  if (idx >= 0) {
+    return `[${idx + 1}]`;
+  }
+  return `[${key}]`;
+}
+
+export function formatReferenceEntry(
+  ref: CustomReferenceItem,
+  index: number,
+  style: CitationStyleId = 'ieeetr-fa',
+): string {
+  if (style === 'plainnat-fa' || style === 'asa-fa') {
+    return `${ref.author} (${ref.year}). ${ref.title}. ${ref.venue}.`;
+  }
+  if (style === 'chicago-fa') {
+    return `${index + 1}. ${ref.author}. «${ref.title}». ${ref.venue} (${ref.year}).`;
+  }
+  if (style === 'ieeetr-fa') {
+    return `[${index + 1}] ${ref.author}, "${ref.title}," ${ref.venue}, ${ref.year}.`;
+  }
+  return `[${index + 1}] ${ref.author} (${ref.year}). ${ref.title}. ${ref.venue}.`;
+}
+
+export function renderCustomAcronymsTex(items: SymbolAbbreviationItem[]): string {
+  if (!items || items.length === 0) return '';
+  return items
+    .map((item, idx) => {
+      const safeKey = item.symbol.replace(/[^a-zA-Z0-9]/g, '') || `sym${idx + 1}`;
+      return `\\newacronym{${safeKey}}{${escapeLatex(item.symbol)}}{${escapeLatex(item.meaning)}}`;
+    })
+    .join('\n');
 }
 
 export function renderCustomGlossaryTex(terms: GlossaryTermItem[]): string {
