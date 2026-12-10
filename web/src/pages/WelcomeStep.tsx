@@ -48,7 +48,7 @@ export function WelcomeStep({ uiLang, onStart, onOpenStudio, onImportJson, onOpe
               src="./brand/logo-circle.png"
               alt="Amirhosein Mirzanejad — AI Engineer"
               title="Amirhosein Mirzanejad — AI Engineer"
-              className="h-11 w-11 rounded-full bg-white p-0.5 shadow-md ring-2 ring-sky-300/35"
+              className="h-16 w-16 sm:h-20 sm:w-20 rounded-full bg-white p-1 shadow-lg ring-2 ring-sky-300/45"
             />
           </div>
 

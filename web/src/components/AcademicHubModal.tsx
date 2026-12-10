@@ -132,7 +132,7 @@ export function AcademicHubModal({
       <div className="w-full max-w-4xl rounded-2xl bg-white shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
         <div className="flex items-center justify-between bg-gradient-to-r from-[#0B1D3A] to-[#1E3A8A] px-5 py-3.5 text-white">
           <span className="inline-flex items-center gap-2 text-sm font-bold">
-            <img src="./brand/logo-circle.png" alt="Amirhosein Mirzanejad" className="h-6 w-6 rounded-full bg-white p-0.5" />
+            <img src="./brand/logo-circle.png" alt="Amirhosein Mirzanejad" className="h-10 w-10 rounded-full bg-white p-0.5" />
             <Sparkles className="h-4 w-4 text-amber-300" />
             <span>ابزارهای پژوهشی، همانندجو ایرانداک و ارائه دفاع</span>
           </span>

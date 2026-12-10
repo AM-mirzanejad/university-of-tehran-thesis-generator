@@ -175,7 +175,7 @@ export function GettingStartedStep({
         <img
           src="./brand/logo-horizontal.png"
           alt="Amirhosein Mirzanejad — AI Engineer"
-          className="h-8 w-auto shrink-0 object-contain"
+          className="h-12 sm:h-14 w-auto shrink-0 object-contain"
         />
       </div>
     </div>

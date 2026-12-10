@@ -516,7 +516,7 @@ export function ThesisStudio({
             <img
               src="./brand/logo-circle.png"
               alt="Amirhosein Mirzanejad"
-              className="hidden sm:block h-8 w-8 rounded-full border border-slate-200 bg-white p-0.5 shadow-2xs"
+              className="hidden sm:block h-11 w-11 rounded-full border border-slate-200 bg-white p-0.5 shadow-xs"
             />
             <div>
               <h1 className="text-sm font-extrabold text-slate-900 sm:text-base">استودیو نگارش آنلاین پایان‌نامه</h1>

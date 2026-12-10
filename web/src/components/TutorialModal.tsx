@@ -68,7 +68,7 @@ export function TutorialModal({ open, onClose, onStartWizard, onOpenStudio }: Tu
             <img
               src="./brand/logo-circle.png"
               alt="Amirhosein Mirzanejad"
-              className="h-7 w-7 rounded-full bg-white p-0.5 shadow-xs"
+              className="h-10 w-10 rounded-full bg-white p-0.5 shadow-xs"
             />
             <BookOpen className="h-4 w-4 text-sky-300" />
             <span>راهنمای سریع استفاده از سامانهٔ تهران تز</span>

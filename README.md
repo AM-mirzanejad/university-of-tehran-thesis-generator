@@ -1,7 +1,7 @@
 <div dir="rtl">
 
 <p align="center">
-  <img src="docs/brand/logo-circle.png" alt="Amirhosein Mirzanejad" width="100" />
+  <img src="docs/brand/logo-circle.png" alt="Amirhosein Mirzanejad" width="220" />
 </p>
 
 # تهران تز — سامانه و استودیوی آنلاین پایان‌نامه دانشگاه تهران 🎓
@@ -103,7 +103,7 @@ cd ../web && npm install && npm run dev
 </details>
 
 <p align="center">
-  <img src="docs/brand/logo-horizontal.png" alt="Amirhosein Mirzanejad — AI Engineer" height="48" />
+  <img src="docs/brand/logo-horizontal.png" alt="Amirhosein Mirzanejad — AI Engineer" height="110" />
 </p>
 
 </div>

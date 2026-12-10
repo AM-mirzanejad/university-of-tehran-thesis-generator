@@ -207,7 +207,7 @@ export function GenerateStep({ form, uiLang, onGenerated, onOpenStudio, onBack, 
         <img
           src="./brand/logo-horizontal.png"
           alt="Amirhosein Mirzanejad — AI Engineer"
-          className="h-7 w-auto shrink-0 object-contain opacity-90"
+          className="h-12 sm:h-14 w-auto shrink-0 object-contain"
         />
       </div>
 
