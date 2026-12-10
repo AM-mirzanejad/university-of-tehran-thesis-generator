@@ -169,6 +169,15 @@ export function GettingStartedStep({
           </button>
         </div>
       </div>
+
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-xs text-slate-600">
+        <span>موفق باشید! امیدواریم این سامانه نگارش پایان‌نامهٔ شما را ساده‌تر و سریع‌تر کرده باشد.</span>
+        <img
+          src="./brand/logo-horizontal.png"
+          alt="Amirhosein Mirzanejad — AI Engineer"
+          className="h-8 w-auto shrink-0 object-contain"
+        />
+      </div>
     </div>
   );
 }

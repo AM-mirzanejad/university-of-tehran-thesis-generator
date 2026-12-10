@@ -63,8 +63,13 @@ export function TutorialModal({ open, onClose, onStartWizard, onOpenStudio }: Tu
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
       <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between bg-slate-900 px-5 py-3.5 text-white">
-          <span className="inline-flex items-center gap-2 text-sm font-bold">
+        <div className="flex items-center justify-between bg-gradient-to-r from-[#0B1D3A] to-[#1E3A8A] px-5 py-3.5 text-white">
+          <span className="inline-flex items-center gap-2.5 text-sm font-bold">
+            <img
+              src="./brand/logo-circle.png"
+              alt="Amirhosein Mirzanejad"
+              className="h-7 w-7 rounded-full bg-white p-0.5 shadow-xs"
+            />
             <BookOpen className="h-4 w-4 text-sky-300" />
             <span>راهنمای سریع استفاده از سامانهٔ تهران تز</span>
           </span>

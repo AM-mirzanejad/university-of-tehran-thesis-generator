@@ -39,9 +39,17 @@ export function WelcomeStep({ uiLang, onStart, onOpenStudio, onImportJson, onOpe
         <div className="pointer-events-none absolute -bottom-24 -right-20 h-64 w-64 rounded-full bg-amber-400/10 blur-3xl" />
 
         <div className="relative z-10">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-medium text-sky-200 backdrop-blur-md">
-            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-            <span>{uiLang === 'fa' ? 'تهران تز — نسخهٔ جامعه کاربری (متن‌باز GPL-3.0)' : 'Tehran Thesis — Community Edition'}</span>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-medium text-sky-200 backdrop-blur-md">
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+              <span>{uiLang === 'fa' ? 'تهران تز — نسخهٔ جامعه کاربری (متن‌باز GPL-3.0)' : 'Tehran Thesis — Community Edition'}</span>
+            </div>
+            <img
+              src="./brand/logo-circle.png"
+              alt="Amirhosein Mirzanejad — AI Engineer"
+              title="Amirhosein Mirzanejad — AI Engineer"
+              className="h-11 w-11 rounded-full bg-white p-0.5 shadow-md ring-2 ring-sky-300/35"
+            />
           </div>
 
           <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Tehran Thesis</h1>
