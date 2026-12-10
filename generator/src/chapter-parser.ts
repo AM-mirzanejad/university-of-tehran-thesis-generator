@@ -601,13 +601,14 @@ export function renderChapterDraftToLatex(
     } else if (block.type === 'table') {
       tabCount += 1;
       const colCount = Math.max(...block.rows.map((r) => r.length));
-      const colSpec = `|${Array(colCount).fill('c').join('|')}|`;
+      const colSpec = `|${Array(colCount).fill('>{\\centering\\arraybackslash}X').join('|')}|`;
       out.push(
         `\\begin{table}[htbp]`,
         `\t\\centering`,
+        `\t\\renewcommand{\\arraystretch}{1.35}`,
         `\t\\caption{${escapeLatex(block.caption)}}`,
         `\t\\label{tab:${draft.id}-${tabCount}}`,
-        `\t\\begin{tabular}{${colSpec}}`,
+        `\t\\begin{tabularx}{\\textwidth}{${colSpec}}`,
         `\t\t\\hline`,
       );
       block.rows.forEach((row, rIdx) => {
@@ -615,7 +616,7 @@ export function renderChapterDraftToLatex(
         const line = rIdx === 0 ? padded.map((c) => `\\textbf{${c}}`).join(' & ') : padded.join(' & ');
         out.push(`\t\t${line} \\\\`, `\t\t\\hline`);
       });
-      out.push(`\t\\end{tabular}`, `\\end{table}`, '');
+      out.push(`\t\\end{tabularx}`, `\\end{table}`, '');
     } else if (block.type === 'code') {
       out.push(`\\begin{lstlisting}[language=${block.lang}]`, block.code, `\\end{lstlisting}`, '');
     } else if (block.type === 'pagebreak') {

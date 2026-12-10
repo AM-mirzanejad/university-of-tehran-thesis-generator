@@ -167,7 +167,7 @@ export function createDefaultFormInput(degree: DegreeId = 'msc', facultyId = 'en
     citationStyle: faculty.recommendedCitationStyle,
     thesisTypeFa: degreeProfile.projectLabelFa,
     latinDegreeText: getDefaultLatinDegreeText(degree, faculty.degreeTrack),
-    duplexMode: 'twoside',
+    duplexMode: 'oneside',
     marginProfile: faculty.recommendedMarginProfile,
     fontProfile: 'irfonts',
     draftMode: false,
