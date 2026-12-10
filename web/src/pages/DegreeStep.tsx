@@ -69,7 +69,7 @@ export function DegreeStep({ selectedDegree, uiLang, onSelect, onBack, onNext }:
         <button
           type="button"
           onClick={onNext}
-          className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-slate-800"
+          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0B1D3A] to-[#1E3A8A] px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-indigo-950/15 transition hover:brightness-110"
         >
           <span>{uiLang === 'fa' ? 'ادامه و ورود مشخصات' : 'Continue'}</span>
           {uiLang === 'fa' ? <ArrowLeft className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}

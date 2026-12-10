@@ -43,14 +43,14 @@ export function StepIndicator({ currentStep, maxVisitedStep, uiLang, onSelectSte
                 disabled={!isClickable}
                 onClick={() => isClickable && onSelectStep(s.id)}
                 aria-current={isActive ? 'step' : undefined}
-                className={`group flex w-full flex-col items-center rounded-xl px-1 py-2 text-center transition-all ${
+                className={`group flex w-full flex-col items-center rounded-xl border px-1 py-2 text-center transition-all ${
                   isActive
-                    ? 'bg-slate-900 text-white shadow-sm'
+                    ? 'border-[#1E3A8A] bg-gradient-to-r from-[#0B1D3A] to-[#1E3A8A] text-white shadow-md shadow-indigo-950/15'
                     : isCompleted
-                      ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                      ? 'border-emerald-200/80 bg-emerald-50/90 text-emerald-800 hover:bg-emerald-100'
                       : isClickable
-                        ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                        : 'cursor-default bg-slate-100/70 text-slate-400'
+                        ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        : 'cursor-default border-slate-200/60 bg-white/60 text-slate-400'
                 }`}
               >
                 <span

@@ -520,7 +520,8 @@ export function ThesisStudio({
           <button
             type="button"
             onClick={() => setAiOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-violet-700 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-violet-800"
+            title="کمک نگارش با هوش مصنوعی یا دریافت پرامپت استاندارد ChatGPT/Gemini"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm shadow-indigo-500/20 transition hover:brightness-110"
           >
             <Sparkles className="h-4 w-4" />
             <span>دستیار هوش مصنوعی</span>
@@ -530,7 +531,8 @@ export function ThesisStudio({
             type="button"
             disabled={exporting !== null}
             onClick={handleExportDocx}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-sky-700 disabled:opacity-60"
+            title="دانلود فایل استاندارد Word (.docx) همراه با لوگوی دانشگاه و پاورقی بومی"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-sky-700 disabled:opacity-60"
           >
             {exporting === 'docx' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
             <span>Word (.docx)</span>
@@ -550,7 +552,8 @@ export function ThesisStudio({
               window.print();
               setTimeout(restoreTitle, 1500);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700"
+            title="چاپ مستقیم یا ذخیره فوری فایل PDF با فرمت A4 و فونت فارسی"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-700"
           >
             <Printer className="h-4 w-4" />
             <span>PDF فوری</span>
@@ -560,7 +563,8 @@ export function ThesisStudio({
             type="button"
             disabled={exporting !== null}
             onClick={handleExportZip}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-60"
+            title="دانلود پکیج کامل LaTeX (.zip) آماده آپلود در Overleaf"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0B1D3A] to-[#1E3A8A] px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60"
           >
             {exporting === 'zip' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileArchive className="h-4 w-4" />}
             <span>LaTeX (.zip)</span>

@@ -42,23 +42,25 @@ export function DegreeCard({ profile, selected, uiLang, onSelect }: DegreeCardPr
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className={`relative flex h-full flex-col justify-between rounded-2xl border-2 p-5 text-start transition-all focus:outline-none focus:ring-2 focus:ring-sky-500 ${
+      className={`relative flex h-full flex-col justify-between rounded-2xl border-2 p-5 text-start transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
         selected
-          ? 'border-slate-900 bg-white shadow-lg ring-4 ring-slate-900/5'
-          : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-md'
+          ? 'border-[#1E3A8A] bg-gradient-to-b from-white to-indigo-50/35 shadow-lg ring-4 ring-indigo-600/10'
+          : 'border-slate-200/90 bg-white hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md'
       }`}
     >
       <div>
         <div className="mb-4 flex items-start justify-between gap-2">
           <div
-            className={`flex h-12 w-12 items-center justify-center rounded-xl ${
-              selected ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'
+            className={`flex h-12 w-12 items-center justify-center rounded-xl transition ${
+              selected
+                ? 'bg-gradient-to-br from-[#0B1D3A] to-[#1E3A8A] text-sky-300 shadow-sm'
+                : 'bg-slate-100 text-slate-700'
             }`}
           >
             <Icon className="h-6 w-6" />
           </div>
           {selected && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white">
+            <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#0B1D3A] to-[#1E3A8A] px-2.5 py-1 text-xs font-semibold text-white shadow-2xs">
               <CheckCircle2 className="h-3.5 w-3.5 text-sky-300" />
               {uiLang === 'fa' ? 'انتخاب‌شده' : 'Selected'}
             </span>

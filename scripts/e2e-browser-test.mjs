@@ -127,7 +127,7 @@ try {
 
   const body1 = await cdp.eval('document.body.innerText');
   assert.ok(body1.includes('Tehran Thesis'), 'Welcome should show Tehran Thesis');
-  assert.ok(body1.includes('سامانه ساخت قالب پایان‌نامه دانشگاه تهران'), 'Welcome should show Persian subtitle');
+  assert.ok(body1.includes('سامانه و استودیوی هوشمند پایان‌نامه دانشگاه تهران'), 'Welcome should show Persian subtitle');
   assert.ok(body1.includes('شروع ساخت پایان‌نامه'), 'Welcome should show start button');
   assert.ok(body1.includes('بارگذاری فایل Word (.docx)'), 'Welcome should surface Word import');
   await cdp.screenshot('01-welcome-desktop.png');

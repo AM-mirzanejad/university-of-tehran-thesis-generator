@@ -71,16 +71,16 @@ export function App() {
   };
 
   return (
-    <div className="print-flex-root min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="print-flex-root min-h-screen flex flex-col bg-gradient-to-b from-slate-50 via-[#F8FAFC] to-indigo-50/35 text-slate-900 selection:bg-indigo-100 selection:text-indigo-950">
       {/* Header */}
-      <header className="no-print sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur-md">
+      <header className="no-print sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl shadow-[0_1px_12px_-4px_rgba(15,23,42,0.06)]">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <button
             type="button"
             onClick={() => goToStep(1)}
-            className="flex items-center gap-2.5 text-start focus:outline-none"
+            className="flex items-center gap-2.5 text-start focus:outline-none group"
           >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-sky-300 shadow-xs">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#0B1D3A] to-[#1E3A8A] text-sky-300 shadow-sm ring-1 ring-amber-400/30 transition group-hover:scale-105">
               <GraduationCap className="h-5 w-5" />
             </div>
             <div>
@@ -97,10 +97,10 @@ export function App() {
             <button
               type="button"
               onClick={() => setStudioOpen((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition shadow-2xs ${
                 studioOpen
-                  ? 'bg-slate-900 text-white'
-                  : 'border border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                  ? 'bg-gradient-to-r from-[#0B1D3A] to-[#1E3A8A] text-white'
+                  : 'border border-indigo-200 bg-indigo-50/80 text-indigo-950 hover:bg-indigo-100'
               }`}
             >
               <PenTool className="h-3.5 w-3.5" />
