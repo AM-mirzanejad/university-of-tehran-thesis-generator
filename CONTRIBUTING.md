@@ -1,24 +1,28 @@
-# راهنمای مشارکت (Contributing)
+# Contributing to Tehran Thesis (`university-of-tehran-thesis-generator`)
 
-از مشارکت شما در توسعه **تهران تز — نسخهٔ جامعه کاربری** استقبال می‌کنیم!
+Thank you for your interest in contributing to **Tehran Thesis**! Contributions from students, researchers, and engineers are warmly welcomed.
 
-## اصول مشارکت
+## Development Workflow
 
-1. این پروژه تحت مجوز **GPL-3.0** منتشر می‌شود؛ تمامی کدهای جدید باید با همین مجوز سازگار باشند.
-2. هرگونه فونت، آیکون یا دارایی جدید که به مخزن اضافه می‌شود **باید** دارای مجوز باز تأییدشده (مانند SIL OFL، MIT، Apache-2.0 یا GPL) باشد. از افزودن فونت‌های تجاری بدون مجوز توزیع (مانند سری B غیرآزاد) خودداری کنید.
-3. برای افزودن دانشکده یا پروفیل جدید دانشگاه تهران، یک فایل JSON در پوشه `config/faculties/` ایجاد کرده و وضعیت راستی‌آزمایی آن را دقیق ذکر کنید.
-4. تمام متن‌های رابط کاربری و مستندات کاربرمحور باید به زبان فارسی روان و استاندارد نگارش شوند.
-
-## مراحل ارسال Pull Request
-
-1. مخزن را Fork کنید و از شاخه اصلی یک شاخه جدید بسازید:
+1. **Fork & Clone** the repository:
+   ```bash
+   git clone https://github.com/<your-username>/university-of-tehran-thesis-generator.git
+   cd university-of-tehran-thesis-generator
+   ```
+2. **Create a Feature Branch** from `main`:
    ```bash
    git checkout -b feat/your-feature-name
    ```
-2. وابستگی‌ها را نصب کنید و از صحت تست‌ها و بیلد مطمئن شوید:
+3. **Install Dependencies & Run Locally**:
    ```bash
-   cd generator && npm install && npm test && npm run build
-   cd ../web && npm install && node ../scripts/sync-web-assets.mjs && npm run build
+   cd generator && npm install && npm run build && cd ..
+   node scripts/sync-web-assets.mjs
+   cd web && npm install && npm run dev
    ```
-3. در صورت تغییر در فایل‌های LaTeX (`templates/` یا `generator/src/latex-renderer.ts`)، نمونه‌های هر سه مقطع را با `XeLaTeX` کامپایل و بررسی کنید.
-4. Pull Request خود را با شرح واضح تغییرات (به فارسی یا دوزبانه) ثبت نمایید.
+4. **Run Verification Before Opening a PR**:
+   ```bash
+   cd web && npm run build
+   # Optional: run full headless browser E2E suite
+   node scripts/e2e-browser-test.mjs
+   ```
+5. **Open a Pull Request** targeting `main` and fill out the PR checklist. Every PR is automatically analyzed by our **PR & Code Review Assistant** (`pr-review-assistant.yml`).

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "🌐 Live Web Studio (Tehran Thesis)"
+    url: "https://am-mirzanejad.github.io/university-of-tehran-thesis-generator/"
+    about: "Launch the online thesis studio directly in your browser"
+  - name: "📘 Step-by-Step PDF Guide (Persian)"
+    url: "https://github.com/AM-mirzanejad/university-of-tehran-thesis-generator/blob/main/docs/fa/tehran-thesis-step-by-step-guide.pdf"
+    about: "Read the complete 0-to-100 Persian guide before opening an issue"

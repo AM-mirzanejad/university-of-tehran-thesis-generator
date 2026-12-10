@@ -1,0 +1,29 @@
+name: "✨ Feature Request / پیشنهاد قابلیت جدید"
+description: "Suggest a new feature, faculty template, or improvement for Tehran Thesis"
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Area / حوزهٔ پیشنهاد"
+      options:
+        - "Faculty / Degree Template (UT)"
+        - "Live A4 Studio & Formatting"
+        - "Word / PDF Import & Export"
+        - "Academic Hub & Citations"
+        - "Documentation & Guides"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: "What problem does this solve? / چه نیازی را برطرف می‌کند؟"
+      placeholder: "Explain the use case for students or researchers..."
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: "Proposed Solution / راه‌حل پیشنهادی"
+      placeholder: "Describe how you'd like this to work..."

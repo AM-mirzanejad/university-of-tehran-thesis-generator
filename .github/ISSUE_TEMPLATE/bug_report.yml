@@ -1,0 +1,45 @@
+name: "🐛 Bug Report / گزارش باگ"
+description: "Report a bug in Tehran Thesis Studio, LaTeX templates, Word/PDF import, or PDF export"
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! لطفاً جزئیات زیر را تکمیل کنید تا سریع‌تر بررسی شود.
+  - type: dropdown
+    id: component
+    attributes:
+      label: "Affected Component / بخش دارای مشکل"
+      options:
+        - "Live A4 Studio & Editor"
+        - "Word (.docx) Importer"
+        - "PDF Importer"
+        - "Immediate PDF Export"
+        - "LaTeX / XePersian Template & ZIP"
+        - "Academic Hub (Citations / Irandoc / Slides)"
+        - "Other"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: "What happened? / شرح مشکل"
+      placeholder: "Describe what went wrong..."
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: "Steps to Reproduce / مراحل بازتولید خطا"
+      placeholder: |
+        1. Open Live Studio...
+        2. Click on...
+        3. See error...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: "Browser & OS / مرورگر و سیستم‌عامل"
+      placeholder: "e.g., Chrome 131 on Linux / Windows 11"
