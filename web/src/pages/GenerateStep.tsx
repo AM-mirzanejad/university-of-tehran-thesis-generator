@@ -200,8 +200,15 @@ export function GenerateStep({ form, uiLang, onGenerated, onOpenStudio, onBack, 
         )}
       </div>
 
-      <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs leading-6 text-amber-900">
-        <strong>راهنمای انتخاب خروجی:</strong> اگر با <strong>Microsoft Word</strong> راحت‌تر هستید، فایل <code>.docx</code> را مستقیم دانلود کنید. اگر می‌خواهید همه‌چیز را آنلاین بنویسید، شکل و نمودار بگذارید و PDF فوری بگیرید، وارد <strong>ویرایشگر آنلاین</strong> شوید. برای استاندارد دقیق تایپوگرافی <code>XePersian</code> نیز پکیج <code>.zip</code> آمادهٔ آپلود در Overleaf است.
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs leading-6 text-amber-900">
+        <div className="flex-1 min-w-[240px]">
+          <strong>راهنمای انتخاب خروجی:</strong> اگر با <strong>Microsoft Word</strong> راحت‌تر هستید، فایل <code>.docx</code> را مستقیم دانلود کنید. اگر می‌خواهید همه‌چیز را آنلاین بنویسید، شکل و نمودار بگذارید و PDF فوری بگیرید، وارد <strong>ویرایشگر آنلاین</strong> شوید. برای استاندارد دقیق تایپوگرافی <code>XePersian</code> نیز پکیج <code>.zip</code> آمادهٔ آپلود در Overleaf است.
+        </div>
+        <img
+          src="./brand/logo-horizontal.png"
+          alt="Amirhosein Mirzanejad — AI Engineer"
+          className="h-7 w-auto shrink-0 object-contain opacity-90"
+        />
       </div>
 
       <div className="flex items-center justify-between pt-2">
