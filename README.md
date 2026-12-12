@@ -11,6 +11,7 @@
 [![Open Live App](https://img.shields.io/badge/Live_App-Tehran_Thesis_Studio-0ea5e9?style=for-the-badge)](https://am-mirzanejad.github.io/university-of-tehran-thesis-generator/)
 [![License GPLv3](https://img.shields.io/badge/License-GPLv3-10b981?style=for-the-badge)](LICENSE)
 [![University of Tehran](https://img.shields.io/badge/University_of_Tehran-29_Faculties-1e293b?style=for-the-badge)](https://am-mirzanejad.github.io/university-of-tehran-thesis-generator/)
+[![Repo Views](https://komarev.com/ghpvc/?username=AM-mirzanejad-tehran-thesis&label=Repo+Views&color=0F294A&style=for-the-badge)](https://github.com/AM-mirzanejad/university-of-tehran-thesis-generator/graphs/traffic)
 
 > 💡 **همه چیز در مرورگر شما انجام می‌شود:** اطلاعات و فایل‌های پایان‌نامه به هیچ سروری ارسال نمی‌شوند. می‌توانید از صفر شروع کنید یا فایل **Word** و **PDF** قبلی خود را بارگذاری و ویرایش نمایید.
 
